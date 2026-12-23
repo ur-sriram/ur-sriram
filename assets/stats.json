@@ -1,0 +1,58 @@
+{
+  "username": "ur-sriram",
+  "updatedAt": "2026-12-23",
+  "asOf": "DEC 2026",
+  "stars": 12,
+  "contribs": 200,
+  "repos": 17,
+  "originalRepos": 15,
+  "forkRepos": 2,
+  "followers": 5,
+  "commits": 151,
+  "prs": 13,
+  "issues": 3,
+  "activeDays": 40,
+  "peakDay": {
+    "date": "2026-11-27",
+    "count": 34
+  },
+  "currentStreak": 1,
+  "longestStreak": 4,
+  "languages": [
+    {
+      "name": "TypeScript",
+      "count": 8
+    },
+    {
+      "name": "JavaScript",
+      "count": 2
+    },
+    {
+      "name": "Python",
+      "count": 1
+    },
+    {
+      "name": "Java",
+      "count": 1
+    }
+  ],
+  "starsByRepo": {
+    "ur-sriram": 0,
+    "wa-crm": 0,
+    "Siet-hackerrank-leaderboard": 0,
+    "boilerplate": 3,
+    "Project": 0,
+    "portfolio": 0,
+    "omliteroute": 0,
+    "OmniNeX": 0,
+    "job-search-ai": 0,
+    "neura-ai": 4,
+    "coimbatore-startup-map": 0,
+    "scraper": 0,
+    "Hackathon-finder": 0,
+    "hermes-eva-files": 1,
+    "attendance-tracker": 1,
+    "siet-lms": 2,
+    "siet-lms-portal-2.0": 1
+  }
+}

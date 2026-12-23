@@ -1,0 +1,48 @@
+name: Auto-Update Profile Stats & Snake
+
+on:
+  schedule:
+    # Daily auto-refresh at 02:17 UTC
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Pillow & NumPy for hero dial rendering
+        run: pip install --quiet pillow numpy
+
+      - name: Fetch all live GitHub stats & contributions
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/update_stats.py --fetch
+
+      - name: Rebuild contribution snake SVG
+        run: python scripts/build_snake.py
+
+      - name: Rebuild hero slot dials, stars, footer & README archive
+        run: python scripts/build_readme.py --ci-stats
+
+      - name: Commit updated stats & assets if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add profile.json README.md assets/stats.json assets/contributions.json assets/snake.svg assets/header.gif assets/footer-stamp.svg assets/proj-*.svg docs/data/
+          if git diff --cached --quiet; then
+            echo "No stat or contribution changes to commit."
+          else
+            git commit -m "chore(stats): auto-update live stats, hero dials & snake [skip ci]"
+            git push
+          fi

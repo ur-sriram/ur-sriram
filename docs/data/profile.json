@@ -233,12 +233,17 @@
     ]
   },
   "stats": {
+    "stars": 12,
     "repos": 17,
-    "commits": 148,
+    "originalRepos": 15,
+    "forkRepos": 2,
+    "followers": 5,
+    "contribs": 200,
+    "commits": 151,
     "prs": 13,
     "issues": 3,
     "as_of": "DEC 2026",
-    "contribs": 198
+    "updatedAt": "2026-12-23"
   },
   "os_url": "https://ur-sriram.github.io/ur-sriram/",
   "snake": {
@@ -258,7 +263,7 @@
   "archive": [
     {
       "name": "ur-sriram",
-      "lang": "-",
+      "lang": "Python",
       "stars": 0,
       "url": "https://github.com/ur-sriram/ur-sriram",
       "homepage": "",

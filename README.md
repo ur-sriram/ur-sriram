@@ -24,7 +24,6 @@
 </p>
 
 <p align="center">
-  <img src="assets/snake.svg" alt="Contribution Snake — live GitHub calendar" width="100%">
   <img src="assets/upto.gif" alt="What I'm up to" width="100%">
   <img src="assets/ticker-connect.svg" alt="Connect" width="100%">
 </p>
@@ -44,7 +43,7 @@
 
 | Repository | Primary | Stars |
 | :--- | :---: | :---: |
-| [`ur-sriram`](https://github.com/ur-sriram/ur-sriram) | `-` | — |
+| [`ur-sriram`](https://github.com/ur-sriram/ur-sriram) | `Python` | — |
 | [`wa-crm`](https://github.com/ur-sriram/wa-crm) | `TypeScript` | — |
 | [`Siet-hackerrank-leaderboard`](https://github.com/ur-sriram/Siet-hackerrank-leaderboard) | `TypeScript` | — |
 | [`boilerplate`](https://github.com/ur-sriram/boilerplate) · [Live ↗](https://ur-sriram.github.io/boilerplate/) | `JavaScript` | ★ 3 |
@@ -65,13 +64,14 @@
 <details>
 <summary><b>[SYS] Interactive OS, Auto-Update Schedule &amp; Credits</b></summary>
 
-- **Playable Web OS:** [https://ur-sriram.github.io/ur-sriram/](https://ur-sriram.github.io/ur-sriram/) — draggable System 6 windows, working Finder menus, interactive tool filtering, and playable `Snake.exe` (keyboard + mobile touch controls) synced to the live contribution graph.
-- **Auto-Updating Snake:** `.github/workflows/snake.yml` runs nightly at `02:17 UTC` (plus manual dispatch) using stdlib-only `scripts/build_snake.py`.
-- **Customize Later:** Edit `profile.json`, run `python scripts/build_readme.py`, and push. Agent instructions live in [`AGENTS.md`](AGENTS.md).
+- **Playable Web OS:** [https://ur-sriram.github.io/ur-sriram/](https://ur-sriram.github.io/ur-sriram/) — rolling odometer dials, draggable System 6 windows, Windowshade & Dock, `Terminal.exe`, `Ctrl+K` Launcher, `Finder.app`, `Notes.txt`, `Paint.exe`, and playable `Snake.exe`.
+- **100% Auto-Updating Stats & Snake:** `.github/workflows/auto-update.yml` runs nightly at `02:17 UTC` (plus manual dispatch) to refresh **Stars, Contribs, Repos, Followers, PRs, Issues, hero slot dials, project star badges, archive table, and `snake.svg`**.
+- **Customize Later:** Edit `_edit_me` fields in `profile.json`, run `python scripts/build_readme.py`, and push. Agent instructions live in [`AGENTS.md`](AGENTS.md).
 - **Layout Inspiration:** Classic Macintosh System 6 concept inspired by [`manasvinaik/manasvinaik`](https://github.com/manasvinaik/manasvinaik), rebuilt in a hybrid editorial-punk collage style.
 
 </details>
 
 <p align="center">
+  <img src="assets/snake.svg" alt="Contribution Snake — live GitHub calendar" width="100%">
   <img src="assets/footer-stamp.svg" alt="End of file — ur-sriram" width="100%">
 </p>

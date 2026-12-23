@@ -19,6 +19,7 @@ Reads `profile.json` + Nano Banana plates in `assets/raw/` and emits:
 
 from __future__ import annotations
 
+import argparse
 import html
 import json
 import math
@@ -38,9 +39,16 @@ DOCS_DIR = ROOT / "docs"
 DOCS_MEDIA = DOCS_DIR / "media"
 DOCS_DATA = DOCS_DIR / "data"
 PROFILE_PATH = ROOT / "profile.json"
+STATS_PATH = ASSETS_DIR / "stats.json"
 CONTRIB_PATH = ASSETS_DIR / "contributions.json"
 
-FONT_DIR = Path(r"C:\Windows\Fonts")
+FONT_DIRS = [
+    Path(r"C:\Windows\Fonts"),
+    Path("/usr/share/fonts/truetype/dejavu"),
+    Path("/usr/share/fonts/truetype/liberation"),
+    Path("/usr/share/fonts/truetype/liberation2"),
+    Path("/usr/share/fonts/truetype/freefont"),
+]
 SCALE = 2  # 2x supersampling for crisp typography and ink edges
 
 
@@ -60,35 +68,41 @@ def hex_rgba(value: str, alpha: int = 255) -> tuple[int, int, int, int]:
 
 def load_font(candidates: Iterable[str], size: int) -> ImageFont.FreeTypeFont:
     for name in candidates:
-        fp = FONT_DIR / name
-        if fp.exists():
-            return ImageFont.truetype(str(fp), size)
+        for d in FONT_DIRS:
+            fp = d / name
+            if fp.exists():
+                return ImageFont.truetype(str(fp), size)
     return ImageFont.load_default()
 
 
 def font_mono_bold(size: float) -> ImageFont.FreeTypeFont:
-    return load_font(["consolab.ttf", "courbd.ttf", "CascadiaMono.ttf"], int(size * SCALE))
+    return load_font(["consolab.ttf", "courbd.ttf", "DejaVuSansMono-Bold.ttf", "LiberationMono-Bold.ttf"], int(size * SCALE))
 
 
 def font_mono(size: float) -> ImageFont.FreeTypeFont:
-    return load_font(["CascadiaMono.ttf", "consola.ttf", "cour.ttf"], int(size * SCALE))
+    return load_font(["CascadiaMono.ttf", "consola.ttf", "cour.ttf", "DejaVuSansMono.ttf", "LiberationMono-Regular.ttf"], int(size * SCALE))
 
 
 def font_display(size: float) -> ImageFont.FreeTypeFont:
-    return load_font(["arialbd.ttf", "bahnschrift.ttf", "impact.ttf"], int(size * SCALE))
+    return load_font(["arialbd.ttf", "bahnschrift.ttf", "impact.ttf", "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf"], int(size * SCALE))
 
 
 def font_typewriter(size: float) -> ImageFont.FreeTypeFont:
-    return load_font(["cour.ttf", "consola.ttf", "CascadiaMono.ttf"], int(size * SCALE))
+    return load_font(["cour.ttf", "consola.ttf", "DejaVuSansMono.ttf", "LiberationMono-Regular.ttf"], int(size * SCALE))
 
 
 def save_delta_gif(frames_rgb: list[Image.Image], durations: list[int], out_path: Path, colors: int = 64) -> None:
-    """Save compact delta-encoded GIF (shared palette + disposal=1 avoids 5MB bloat)."""
-    master = frames_rgb[0].quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-    # Include lime & red swatches in palette sampling by blending a tiny palette anchor strip onto sample frame?
-    # Better: build palette from frame containing acid-lime highlight (last or middle frame)
-    mid = frames_rgb[min(len(frames_rgb) - 1, len(frames_rgb) // 2)]
-    master = mid.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    """Save compact delta-encoded GIF with pinned brand accent colors (prevents muted red/lime!)."""
+    sample = frames_rgb[-1]
+    base_colors = max(16, colors - 5)
+    master = sample.quantize(colors=base_colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    pal = list(master.getpalette())
+    # Pin exact zine palette colors into reserved tail slots so small red digits & LED stay razor-vibrant
+    pinned = [(217, 48, 48), (229, 243, 68), (17, 17, 17), (239, 233, 220), (215, 204, 180)]
+    for i, (r, g, b) in enumerate(pinned):
+        idx = (base_colors + i) * 3
+        pal[idx:idx + 3] = [r, g, b]
+    master.putpalette(pal)
     q_frames = [f.quantize(palette=master, dither=Image.Dither.NONE) for f in frames_rgb]
     q_frames[0].save(
         out_path,
@@ -249,6 +263,13 @@ class CollageKit:
         rw, rh = torn_rgb.size
         self.torn_lime = trim_alpha(border_flood_alpha(torn_rgb.crop((0, 0, rw, rh // 2)), is_white_bg, feather=0.5))
         self.torn_red = trim_alpha(border_flood_alpha(torn_rgb.crop((0, rh // 2, rw, rh)), is_white_bg, feather=0.5))
+
+        bezel_path = raw_dir / "slot_dial_bezel.jpg"
+        if bezel_path.exists():
+            bz_rgb = Image.open(bezel_path).convert("RGB")
+            self.slot_bezel = trim_alpha(border_flood_alpha(bz_rgb, is_white_bg, feather=0.5))
+        else:
+            self.slot_bezel = None
 
     def backdrop(self, w: int, h: int, seed: int = 0) -> Image.Image:
         sw, sh = w * SCALE, h * SCALE
@@ -488,9 +509,101 @@ def draw_icon_label_pill(draw: ImageDraw.ImageDraw, cx: float, cy: float, label:
 # Animated Collage GIF Builders (Delta-encoded, 64-color, Balanced Motion)
 # ---------------------------------------------------------------------------
 
+def draw_slot_dial_unit(
+    canvas: Image.Image,
+    kit: CollageKit,
+    x0: float,
+    y0: float,
+    w: float,
+    label: str,
+    target_val: int,
+    wheel_pos: tuple[float, float, float],
+    dark: bool = False,
+) -> None:
+    """Render one Nano Banana riveted odometer bezel with live rolling cylindrical reels."""
+    h = w / 1.792
+    # Tape header label floating slightly tilted across top edge
+    d = ImageDraw.Draw(canvas)
+    if kit.slot_bezel is not None:
+        paste_sprite(canvas, kit.slot_bezel, x0 + w / 2, y0 + h / 2, width=int(w), shadow=(2, 3, 2, 120))
+    else:
+        d.rounded_rectangle((x0 * SCALE, y0 * SCALE, (x0 + w) * SCALE, (y0 + h) * SCALE), radius=6 * SCALE, fill=hex_rgba("#1E1E1E"), outline=hex_rgba("#111111"), width=2 * SCALE)
+
+    # Inner slot drum window (measured from slot_dial_bezel.jpg: 17..83% W, 27..70% H)
+    sx0 = (x0 + w * 0.165) * SCALE
+    sx1 = (x0 + w * 0.835) * SCALE
+    sy0 = (y0 + h * 0.275) * SCALE
+    sy1 = (y0 + h * 0.705) * SCALE
+    slot_w = int(sx1 - sx0)
+    slot_h = int(sy1 - sy0)
+
+    d.rectangle((sx0 - SCALE, sy0 - SCALE, sx1 + SCALE, sy1 + SCALE), fill=hex_rgba("#0B0B0B"))
+
+    gap = 2 * SCALE
+    reel_w = (slot_w - gap * 2) // 3
+    df = font_display(18)
+
+    for ri in range(3):
+        rx0 = int(sx0) + ri * (reel_w + gap)
+        # Cylindrical paper/dark shading gradient
+        reel_img = Image.new("RGBA", (reel_w, slot_h), (0, 0, 0, 255))
+        rarr = np.zeros((slot_h, reel_w, 4), dtype=np.uint8)
+        for py in range(slot_h):
+            t = py / max(1, slot_h - 1)
+            curve = math.sin(t * math.pi)  # 0 at top/bottom shadow, 1 at center highlight
+            if dark:
+                v = int(12 + 32 * curve)
+                rarr[py, :, :] = [v, v, v, 255]
+            else:
+                r = int(146 + 98 * curve)
+                g = int(138 + 96 * curve)
+                b = int(122 + 94 * curve)
+                rarr[py, :, :] = [r, g, b, 255]
+        reel_img = Image.fromarray(rarr, mode="RGBA")
+        rd = ImageDraw.Draw(reel_img)
+
+        pos = wheel_pos[ri] % 10.0
+        base_d = int(math.floor(pos))
+        frac = pos - base_d
+        is_last = (ri == 2)
+        fg = "#D93030" if is_last else ("#EFE9DC" if dark else "#111111")
+
+        # Draw current digit, previous above, next below so vertical roll feels genuinely cylindrical!
+        for delta in (-1, 0, 1):
+            digit_str = str((base_d + delta) % 10)
+            cy = slot_h * 0.5 + (delta - frac) * (slot_h * 0.88)
+            rd.text((reel_w / 2, cy + SCALE), digit_str, font=df, fill=hex_rgba(fg), anchor="mm")
+
+        # Subtle horizontal ridge shadow at top/bottom of slot
+        canvas.alpha_composite(reel_img, dest=(rx0, int(sy0)))
+
+    # Masking-tape label header pill across top of bezel
+    lf = font_mono_bold(9.5)
+    lbb = d.textbbox((0, 0), label, font=lf)
+    lw, lh = lbb[2] - lbb[0], lbb[3] - lbb[1]
+    lcx = (x0 + w / 2) * SCALE
+    lcy = (y0 + 3) * SCALE
+    pad_x, pad_y = 6 * SCALE, 2.5 * SCALE
+    d.polygon([
+        (lcx - lw / 2 - pad_x, lcy - lh / 2 - pad_y + SCALE),
+        (lcx + lw / 2 + pad_x, lcy - lh / 2 - pad_y - SCALE),
+        (lcx + lw / 2 + pad_x - SCALE, lcy + lh / 2 + pad_y - SCALE),
+        (lcx - lw / 2 - pad_x - SCALE, lcy + lh / 2 + pad_y + SCALE),
+    ], fill=hex_rgba("#D7CCB4"), outline=hex_rgba("#5A5346"), width=SCALE)
+    d.text((lcx, lcy), label, font=lf, fill=hex_rgba("#111111"), anchor="mm")
+
+
+def ease_out_back(t: float) -> float:
+    t = max(0.0, min(1.0, t))
+    c1 = 1.25
+    c3 = c1 + 1.0
+    return 1.0 + c3 * ((t - 1.0) ** 3) + c1 * ((t - 1.0) ** 2)
+
+
 def build_header_gif(profile: dict, kit: CollageKit, out_path: Path) -> None:
-    W, H = 900, 360
+    W, H = 900, 442
     ident, pal = profile["identity"], profile["palette"]
+    st = profile.get("stats", {})
 
     base = kit.backdrop(W, H, seed=11)
     d = ImageDraw.Draw(base)
@@ -515,24 +628,24 @@ def build_header_gif(profile: dict, kit: CollageKit, out_path: Path) -> None:
     d.text((882 * SCALE, (bar_h // 2 + 1) * SCALE), "Finder", font=mf, fill=hex_rgba("#111111"), anchor="rm")
     paste_sprite(base, kit.tape_a, 455, 22, width=116, angle=-2.5, opacity=0.9, shadow=(1, 2, 2, 90))
 
-    # Torn strips behind hero window
-    paste_sprite(base, kit.torn_lime, 245, 76, width=250, angle=-2.2, shadow=(2, 3, 2, 130))
-    paste_sprite(base, kit.torn_red, 675, 294, width=220, angle=-1.8, shadow=(2, 3, 2, 130))
-    paste_sprite(base, kit.torn_lime, 690, 82, width=170, angle=3.0, shadow=(2, 3, 2, 110))
+    # Torn strips peeking behind taller hero window
+    paste_sprite(base, kit.torn_lime, 240, 68, width=250, angle=-2.2, shadow=(2, 3, 2, 130))
+    paste_sprite(base, kit.torn_red, 680, 396, width=220, angle=-1.8, shadow=(2, 3, 2, 130))
+    paste_sprite(base, kit.torn_lime, 695, 76, width=170, angle=3.0, shadow=(2, 3, 2, 110))
 
-    # Bottom-left Projects folder & safety pins
-    paste_sprite(base, kit.icon_folder, 58, 294, width=52, shadow=(2, 3, 2, 150))
-    draw_icon_label_pill(d, 58, 330, "Projects")
-    paste_sprite(base, kit.pin_d, 36, 178, width=50, angle=-16, shadow=(2, 3, 2, 160))
-    paste_sprite(base, kit.pin_d, 862, 162, width=44, angle=58, shadow=(2, 3, 2, 160))
+    # Bottom-left Projects folder & side pins
+    paste_sprite(base, kit.icon_folder, 54, 368, width=52, shadow=(2, 3, 2, 150))
+    draw_icon_label_pill(d, 54, 406, "Projects")
+    paste_sprite(base, kit.pin_d, 34, 210, width=50, angle=-16, shadow=(2, 3, 2, 160))
+    paste_sprite(base, kit.pin_d, 864, 198, width=44, angle=58, shadow=(2, 3, 2, 160))
 
-    draw_mac_window(base, kit, (112, 54, 760, 304), "Welcome to Macintosh", with_scrollbar=False, seed=3)
-    paste_sprite(base, kit.tape_a, 136, 62, width=102, angle=-32, opacity=0.92, shadow=(1, 2, 2, 100))
-    paste_sprite(base, kit.tape_b, 738, 292, width=96, angle=-28, opacity=0.92, shadow=(1, 2, 2, 100))
+    draw_mac_window(base, kit, (108, 48, 766, 404), "Welcome to Macintosh  -  System 6.0.8", with_scrollbar=False, seed=3)
+    paste_sprite(base, kit.tape_a, 134, 56, width=102, angle=-32, opacity=0.92, shadow=(1, 2, 2, 100))
+    paste_sprite(base, kit.tape_b, 744, 396, width=96, angle=-28, opacity=0.92, shadow=(1, 2, 2, 100))
 
     d = ImageDraw.Draw(base)
-    tx = 286
-    greet_font = font_display(40)
+    tx = 282
+    greet_font = font_display(39)
     greeting = ident["greeting"]
     parts = greeting.split(" ")
     prefix, name_token = " ".join(parts[:-1]) + " ", parts[-1]
@@ -540,67 +653,109 @@ def build_header_gif(profile: dict, kit: CollageKit, out_path: Path) -> None:
     nw = d.textbbox((0, 0), name_token, font=greet_font)[2]
     hx0 = tx * SCALE + pw - 4 * SCALE
     hx1 = hx0 + nw + 12 * SCALE
-    d.polygon([(hx0, 103 * SCALE), (hx1 + 4 * SCALE, 100 * SCALE), (hx1, 140 * SCALE), (hx0 - 4 * SCALE, 142 * SCALE)], fill=hex_rgba(pal["accent_lime"], 190))
-    d.text((tx * SCALE, 92 * SCALE), greeting, font=greet_font, fill=hex_rgba("#111111"), anchor="lt")
-    d.text((tx * SCALE, 146 * SCALE), ident["role"], font=font_mono(15), fill=hex_rgba("#2B2823"), anchor="lt")
-    for dx in range(tx, 728, 8):
-        d.line((dx * SCALE, 174 * SCALE, (dx + 4) * SCALE, 174 * SCALE), fill=hex_rgba("#222222"), width=int(1.6 * SCALE))
-    draw_scribble_arrow(d, (648, 86), (690, 114), color="#111111")
-    draw_sharpie_squiggle(d, 618, 152, 82, amp=3.0, loops=4, color="#141414")
-    draw_star(d, 152, 278, 10, filled=False, width=2, color="#111111")
-    d.text((tx * SCALE, 198 * SCALE), ">", font=font_mono_bold(15), fill=hex_rgba("#111111"), anchor="lt")
-    meta_text = f"{ident['meta_left']}  |  {ident['meta_center']}  |  {ident['meta_right']}"
-    d.rectangle((tx * SCALE - 4 * SCALE, 250 * SCALE, 728 * SCALE, 276 * SCALE), fill=hex_rgba("#E4DCCB", 230))
-    d.line((tx * SCALE - 4 * SCALE, 250 * SCALE, 728 * SCALE, 250 * SCALE), fill=hex_rgba("#111111"), width=SCALE)
-    d.text(((tx + 728) * SCALE // 2, 263 * SCALE), meta_text, font=font_mono(11.5), fill=hex_rgba("#1F1D1A"), anchor="mm")
+    d.polygon([(hx0, 96 * SCALE), (hx1 + 4 * SCALE, 93 * SCALE), (hx1, 133 * SCALE), (hx0 - 4 * SCALE, 135 * SCALE)], fill=hex_rgba(pal["accent_lime"], 190))
+    d.text((tx * SCALE, 85 * SCALE), greeting, font=greet_font, fill=hex_rgba("#111111"), anchor="lt")
+    d.text((tx * SCALE, 138 * SCALE), ident["role"], font=font_mono(14.5), fill=hex_rgba("#2B2823"), anchor="lt")
+    for dx in range(tx, 738, 8):
+        d.line((dx * SCALE, 166 * SCALE, (dx + 4) * SCALE, 166 * SCALE), fill=hex_rgba("#222222"), width=int(1.6 * SCALE))
+    draw_scribble_arrow(d, (648, 80), (694, 106), color="#111111")
+    draw_sharpie_squiggle(d, 616, 144, 82, amp=3.0, loops=4, color="#141414")
+    draw_star(d, 144, 236, 9, filled=False, width=2, color="#111111")
+    d.text((tx * SCALE, 188 * SCALE), ">", font=font_mono_bold(14.5), fill=hex_rgba("#111111"), anchor="lt")
+
+    # Subtle divider + LIVE SIGNAL heading right above the 4 mechanical slot dials!
+    d.line((132 * SCALE, 252 * SCALE, 738 * SCALE, 252 * SCALE), fill=hex_rgba("#111111"), width=int(1.8 * SCALE))
+    d.rectangle((132 * SCALE, 244 * SCALE, 330 * SCALE, 260 * SCALE), fill=hex_rgba("#EFE9DC"))
+    d.text((138 * SCALE, 252 * SCALE), "LIVE SIGNAL // AUTO-SYNC", font=font_mono_bold(9.5), fill=hex_rgba("#4A463E"), anchor="lm")
+    d.rectangle((622 * SCALE, 244 * SCALE, 744 * SCALE, 260 * SCALE), fill=hex_rgba("#EFE9DC"))
+    d.text((738 * SCALE, 252 * SCALE), ident["meta_center"], font=font_mono_bold(9.5), fill=hex_rgba("#111111"), anchor="rm")
+
+    dial_specs = [
+        ("Stars", int(st.get("stars", 0)), False),
+        ("Contribs", int(st.get("contribs", 0)), True),
+        ("Repos", int(st.get("repos", 0)), False),
+        ("Followers", int(st.get("followers", 0)), False),
+    ]
+    dial_w = 140
+    dial_gap = 18
+    dial_start_x = 129
+    dial_y = 278
 
     tagline = ident["tagline"]
-    tag_font = font_typewriter(13.5)
-    # (chars, cursor_on, mac_state, sparkle_big, trash_ang, hd_dy, dur_ms)
+    tag_font = font_typewriter(13)
+
+    # Frame timeline: 18 crisp roll/type frames + 6 calm settled hold frames
+    roll_frames = 18
     keyframes = []
-    step = 3
-    for idx, n in enumerate(range(0, len(tagline) + 1, step)):
-        keyframes.append((n, idx % 2 == 0, "led" if (idx % 4 < 2) else "open", (idx // 2) % 2 == 0, 0.0, -2 if idx % 6 < 3 else 0, 95))
-    if keyframes[-1][0] != len(tagline):
-        keyframes.append((len(tagline), True, "led", True, 0.0, 0, 100))
+    for i in range(roll_frames):
+        prog = i / (roll_frames - 1)
+        n_chars = min(len(tagline), int(round(prog * len(tagline))))
+        keyframes.append((prog, n_chars, i % 2 == 0, "led" if i % 4 < 2 else "open", (i // 2) % 2 == 0, 0.0, -2 if i % 6 < 3 else 0, 85))
 
     L = len(tagline)
     keyframes.extend([
-        (L, True,  "open",  True,   0.0,  0, 560),
-        (L, False, "blink", False,  0.0, -2, 150),
-        (L, False, "led",   True,   0.0, -2, 460),
-        (L, True,  "open",  False, -5.0,  0, 120),
-        (L, True,  "led",   True,   5.0,  0, 120),
-        (L, True,  "open",  True,  -3.5, -2, 120),
-        (L, True,  "open",  False,  0.0, -2, 480),
-        (L, False, "led",   True,   0.0,  0, 520),
-        (L, True,  "blink", True,   0.0,  0, 150),
-        (L, True,  "open",  False,  0.0,  0, 620),
+        (1.0, L, True,  "open",  True,   0.0,  0, 640),
+        (1.0, L, False, "blink", False,  0.0, -2, 150),
+        (1.0, L, False, "led",   True,   0.0, -2, 520),
+        (1.0, L, True,  "open",  False, -5.0,  0, 120),
+        (1.0, L, True,  "led",   True,   5.0,  0, 120),
+        (1.0, L, True,  "open",  True,   0.0,  0, 720),
+        (1.0, L, True,  "blink", True,   0.0,  0, 150),
+        (1.0, L, True,  "open",  False,  0.0,  0, 780),
     ])
 
     frames, durations = [], []
-    for n_chars, cursor_on, mstate, sparkle_big, trash_ang, hd_dy, dur in keyframes:
+    for prog, n_chars, cursor_on, mstate, sparkle_big, trash_ang, hd_dy, dur in keyframes:
         fr = base.copy()
         fd = ImageDraw.Draw(fr)
+
+        # Happy Mac + Desktop Icons
         mac_spr = kit.mac_blink if mstate == "blink" else (kit.mac_led_lit if mstate == "led" else kit.mac_open)
-        paste_sprite(fr, mac_spr, 196, 174, width=116, shadow=(2, 3, 2, 70))
-        paste_sprite(fr, kit.icon_hd, 834, 86 + hd_dy, width=56, shadow=(2, 3, 2, 150))
-        draw_icon_label_pill(fd, 834, 124, "Macintosh HD")
-        paste_sprite(fr, kit.icon_trash, 834, 266, width=48, angle=trash_ang, shadow=(2, 3, 2, 150))
-        draw_icon_label_pill(fd, 834, 309, "Trash")
-        draw_sparkle(fd, 708, 120, 11 if sparkle_big else 6, color="#111111")
-        draw_sparkle(fd, 728, 148, 7 if not sparkle_big else 4, color="#D93030")
+        paste_sprite(fr, mac_spr, 194, 156, width=108, shadow=(2, 3, 2, 70))
+        paste_sprite(fr, kit.icon_hd, 836, 92 + hd_dy, width=56, shadow=(2, 3, 2, 150))
+        draw_icon_label_pill(fd, 836, 130, "Macintosh HD")
+        paste_sprite(fr, kit.icon_trash, 836, 338, width=48, angle=trash_ang, shadow=(2, 3, 2, 150))
+        draw_icon_label_pill(fd, 836, 381, "Trash")
+
+        # Sparkles
+        draw_sparkle(fd, 712, 112, 11 if sparkle_big else 6, color="#111111")
+        draw_sparkle(fd, 732, 140, 7 if not sparkle_big else 4, color="#D93030")
+
+        # Tagline
         shown = tagline[:n_chars]
         tx_text = tx + 18
-        fd.text((tx_text * SCALE, 199 * SCALE), shown, font=tag_font, fill=hex_rgba("#111111"), anchor="lt")
+        fd.text((tx_text * SCALE, 189 * SCALE), shown, font=tag_font, fill=hex_rgba("#111111"), anchor="lt")
         if cursor_on:
             cw = fd.textbbox((0, 0), shown, font=tag_font)[2]
             cx0 = tx_text * SCALE + cw + 3 * SCALE
-            fd.rectangle((cx0, 199 * SCALE, cx0 + 8 * SCALE, 214 * SCALE), fill=hex_rgba("#111111"))
+            fd.rectangle((cx0, 189 * SCALE, cx0 + 8 * SCALE, 203 * SCALE), fill=hex_rgba("#111111"))
+
+        # Rolling mechanical slot dials! (Left wheel stops first, crimson right wheel spins longest!)
+        for di, (dlabel, dval, is_dark) in enumerate(dial_specs):
+            digits = [int(c) for c in f"{max(0, min(999, dval)):03d}"]
+            if prog >= 1.0:
+                wheel_pos = (float(digits[0]), float(digits[1]), float(digits[2]))
+            else:
+                wp = []
+                for wi, td in enumerate(digits):
+                    local_t = min(1.0, max(0.0, (prog - di * 0.06) / (0.52 + wi * 0.16)))
+                    eased = ease_out_back(local_t)
+                    wp.append(eased * (10.0 * (wi + 1) + td))
+                wheel_pos = (wp[0], wp[1], wp[2])
+            draw_slot_dial_unit(
+                fr, kit,
+                dial_start_x + di * (dial_w + dial_gap),
+                dial_y, dial_w, dlabel, dval, wheel_pos, dark=is_dark,
+            )
+
+        # Blinking live LED indicator on top right of signal label
+        led_col = "#D93030" if cursor_on else "#7A2020"
+        fd.ellipse((125 * SCALE, 249 * SCALE, 131 * SCALE, 255 * SCALE), fill=hex_rgba(led_col))
+
         frames.append(fr.convert("RGB").resize((W, H), Image.Resampling.LANCZOS))
         durations.append(dur)
 
-    save_delta_gif(frames, durations, out_path, colors=64)
+    save_delta_gif(frames, durations, out_path, colors=112)
 
 
 def build_about_gif(profile: dict, kit: CollageKit, out_path: Path) -> None:
@@ -651,7 +806,7 @@ def build_about_gif(profile: dict, kit: CollageKit, out_path: Path) -> None:
         frames.append(fr.convert("RGB").resize((W, H), Image.Resampling.LANCZOS))
         durations.append(dur)
 
-    save_delta_gif(frames, durations, out_path, colors=64)
+    save_delta_gif(frames, durations, out_path, colors=112)
 
 
 def build_tools_gif(profile: dict, kit: CollageKit, out_path: Path) -> None:
@@ -715,7 +870,7 @@ def build_tools_gif(profile: dict, kit: CollageKit, out_path: Path) -> None:
         frames.append(fr.convert("RGB").resize((W, H), Image.Resampling.LANCZOS))
         durations.append(360)
 
-    save_delta_gif(frames, durations, out_path, colors=64)
+    save_delta_gif(frames, durations, out_path, colors=112)
 
 
 def build_upto_gif(profile: dict, kit: CollageKit, out_path: Path) -> None:
@@ -761,7 +916,7 @@ def build_upto_gif(profile: dict, kit: CollageKit, out_path: Path) -> None:
         frames.append(fr.convert("RGB").resize((W, H), Image.Resampling.LANCZOS))
         durations.append(dur)
 
-    save_delta_gif(frames, durations, out_path, colors=64)
+    save_delta_gif(frames, durations, out_path, colors=112)
 
 
 # ---------------------------------------------------------------------------
@@ -1044,6 +1199,8 @@ def export_docs_bundle(kit: CollageKit) -> None:
         "torn_lime.png": (kit.torn_lime, 460),
         "torn_red.png": (kit.torn_red, 460),
     }
+    if kit.slot_bezel is not None:
+        sprites["slot_dial_bezel.png"] = (kit.slot_bezel, 380)
     for fname, (img, max_w) in sprites.items():
         if img.width > max_w:
             nh = max(1, int(img.height * (max_w / img.width)))
@@ -1056,6 +1213,8 @@ def export_docs_bundle(kit: CollageKit) -> None:
 
     # Sync JSON data
     shutil.copyfile(PROFILE_PATH, DOCS_DATA / "profile.json")
+    if STATS_PATH.exists():
+        shutil.copyfile(STATS_PATH, DOCS_DATA / "stats.json")
     if CONTRIB_PATH.exists():
         shutil.copyfile(CONTRIB_PATH, DOCS_DATA / "contributions.json")
 
@@ -1115,7 +1274,6 @@ def build_readme_md(profile: dict, out_path: Path) -> None:
 </p>
 
 <p align="center">
-  <img src="assets/snake.svg" alt="Contribution Snake — live GitHub calendar" width="100%">
   <img src="assets/upto.gif" alt="What I'm up to" width="100%">
   <img src="assets/ticker-connect.svg" alt="Connect" width="100%">
 </p>
@@ -1138,14 +1296,15 @@ def build_readme_md(profile: dict, out_path: Path) -> None:
 <details>
 <summary><b>[SYS] Interactive OS, Auto-Update Schedule &amp; Credits</b></summary>
 
-- **Playable Web OS:** [{os_url}]({os_url}) — draggable System 6 windows, working Finder menus, interactive tool filtering, and playable `Snake.exe` (keyboard + mobile touch controls) synced to the live contribution graph.
-- **Auto-Updating Snake:** `.github/workflows/snake.yml` runs nightly at `02:17 UTC` (plus manual dispatch) using stdlib-only `scripts/build_snake.py`.
-- **Customize Later:** Edit `profile.json`, run `python scripts/build_readme.py`, and push. Agent instructions live in [`AGENTS.md`](AGENTS.md).
+- **Playable Web OS:** [{os_url}]({os_url}) — rolling odometer dials, draggable System 6 windows, Windowshade & Dock, `Terminal.exe`, `Ctrl+K` Launcher, `Finder.app`, `Notes.txt`, `Paint.exe`, and playable `Snake.exe`.
+- **100% Auto-Updating Stats & Snake:** `.github/workflows/auto-update.yml` runs nightly at `02:17 UTC` (plus manual dispatch) to refresh **Stars, Contribs, Repos, Followers, PRs, Issues, hero slot dials, project star badges, archive table, and `snake.svg`**.
+- **Customize Later:** Edit `_edit_me` fields in `profile.json`, run `python scripts/build_readme.py`, and push. Agent instructions live in [`AGENTS.md`](AGENTS.md).
 - **Layout Inspiration:** Classic Macintosh System 6 concept inspired by [`manasvinaik/manasvinaik`](https://github.com/manasvinaik/manasvinaik), rebuilt in a hybrid editorial-punk collage style.
 
 </details>
 
 <p align="center">
+  <img src="assets/snake.svg" alt="Contribution Snake — live GitHub calendar" width="100%">
   <img src="assets/footer-stamp.svg" alt="End of file — {esc(ident['github_id'])}" width="100%">
 </p>
 '''
@@ -1157,6 +1316,10 @@ def build_readme_md(profile: dict, out_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 def main() -> None:
+    ap = argparse.ArgumentParser(description="Build editorial-punk System 6 README + Web OS assets.")
+    ap.add_argument("--ci-stats", action="store_true", help="Fast CI refresh: rebuild header dials, proj stars, footer, docs/data, and README.")
+    args = ap.parse_args()
+
     profile = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     pal = profile["palette"]
@@ -1164,30 +1327,41 @@ def main() -> None:
     print("Loading Nano Banana collage kit...")
     kit = CollageKit(RAW_DIR)
 
-    print("Rendering animated collage GIFs...")
+    print("Rendering hero header.gif with rolling slot dials...")
     build_header_gif(profile, kit, ASSETS_DIR / "header.gif")
-    build_about_gif(profile, kit, ASSETS_DIR / "about.gif")
-    build_tools_gif(profile, kit, ASSETS_DIR / "tools.gif")
-    build_upto_gif(profile, kit, ASSETS_DIR / "upto.gif")
 
-    # Clean up superseded static PNGs so no orphans remain
+    if not args.ci_stats:
+        print("Rendering about.gif, tools.gif, upto.gif...")
+        build_about_gif(profile, kit, ASSETS_DIR / "about.gif")
+        build_tools_gif(profile, kit, ASSETS_DIR / "tools.gif")
+        build_upto_gif(profile, kit, ASSETS_DIR / "upto.gif")
+
     for old in ("about.png", "tools.png", "upto.png"):
         p = ASSETS_DIR / old
         if p.exists():
             p.unlink()
 
     print("Rendering animated SVGs...")
-    build_launch_os_svg(profile, ASSETS_DIR / "launch-os.svg")
-    build_ticker_svg(profile["projects"]["ticker"], pal["accent_lime"], ASSETS_DIR / "ticker-builds.svg")
+    if not args.ci_stats:
+        build_launch_os_svg(profile, ASSETS_DIR / "launch-os.svg")
+        build_ticker_svg(profile["projects"]["ticker"], pal["accent_lime"], ASSETS_DIR / "ticker-builds.svg")
+        build_ticker_svg(profile["connect"]["ticker"], pal["accent_red"], ASSETS_DIR / "ticker-connect.svg")
+        for idx, card in enumerate(profile["connect"]["cards"]):
+            build_connect_card_svg(card, pal, idx, ASSETS_DIR / f"connect-{card['slug']}.svg")
     for idx, proj in enumerate(profile["projects"]["items"]):
         build_project_card_svg(proj, pal, idx, ASSETS_DIR / f"proj-{proj['slug']}.svg")
-    build_ticker_svg(profile["connect"]["ticker"], pal["accent_red"], ASSETS_DIR / "ticker-connect.svg")
-    for idx, card in enumerate(profile["connect"]["cards"]):
-        build_connect_card_svg(card, pal, idx, ASSETS_DIR / f"connect-{card['slug']}.svg")
     build_footer_stamp_svg(profile["stats"], profile["identity"]["github_id"], ASSETS_DIR / "footer-stamp.svg")
 
-    print("Exporting Web OS sprites & data to docs/...")
-    export_docs_bundle(kit)
+    if not args.ci_stats:
+        print("Exporting Web OS sprites & data to docs/...")
+        export_docs_bundle(kit)
+    else:
+        DOCS_DATA.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(PROFILE_PATH, DOCS_DATA / "profile.json")
+        if STATS_PATH.exists():
+            shutil.copyfile(STATS_PATH, DOCS_DATA / "stats.json")
+        if CONTRIB_PATH.exists():
+            shutil.copyfile(CONTRIB_PATH, DOCS_DATA / "contributions.json")
 
     print("Writing README.md...")
     build_readme_md(profile, ROOT / "README.md")

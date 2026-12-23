@@ -7,6 +7,17 @@
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
+  <!-- Boot Splash Screen (once per session, click/key to skip) -->
+  <div id="boot-screen" class="boot-screen" role="dialog" aria-label="Booting System 6 OS">
+    <div class="boot-card">
+      <img src="./media/mac_open.png" alt="Happy Mac" class="boot-mac">
+      <div class="boot-title">Welcome to ur-sriram OS</div>
+      <div id="boot-msg" class="boot-msg">MOUNTING MACINTOSH HD...</div>
+      <div class="boot-bar"><div id="boot-fill" class="boot-fill"></div></div>
+      <div class="boot-hint">click or press any key to skip</div>
+    </div>
+  </div>
+
   <div id="desk" class="desk">
     <!-- Finder Menu Bar -->
     <header id="menubar" class="menubar" role="menubar">
@@ -18,62 +29,101 @@
             <rect x="7.5" y="1" width="2" height="4.5" transform="rotate(24 8.5 3)"/>
           </svg>
         </button>
+
         <div class="menu-wrap">
           <button class="menu-trigger" data-menu="file" type="button">File</button>
           <div class="menu-dropdown" id="menu-file" hidden>
-            <button data-action="open-all" type="button">Open All Windows</button>
-            <button data-action="open-snake" type="button">Launch Snake.exe</button>
-            <button data-action="reset-layout" type="button">Reset Desktop</button>
+            <button data-action="open-finder" type="button">Open Finder.app</button>
+            <button data-action="open-terminal" type="button">Open Terminal.exe</button>
+            <button data-action="new-note" type="button">New Sticky Note</button>
+            <button data-action="open-paint" type="button">Open Paint.exe</button>
+            <button data-action="open-snake" type="button">Play Snake.exe</button>
             <hr>
+            <button data-action="open-all" type="button">Open All Windows</button>
+            <button data-action="reset-layout" type="button">Reset Desktop</button>
             <button data-action="open-github" type="button">View GitHub Repo &#x2197;</button>
           </div>
         </div>
+
         <div class="menu-wrap">
           <button class="menu-trigger" data-menu="view" type="button">View</button>
           <div class="menu-dropdown" id="menu-view" hidden>
-            <button data-action="toggle-grid" type="button">Toggle Acid Grid</button>
-            <button data-action="toggle-grain" type="button">Toggle Xerox Grain</button>
-            <button data-action="toggle-sound" type="button" id="lbl-sound">Sound FX: OFF</button>
+            <button data-action="theme-zine" type="button">Theme: Photocopy Zine</button>
+            <button data-action="theme-acid" type="button">Theme: Acid Grid</button>
+            <button data-action="theme-paper" type="button">Theme: Cream Paper</button>
+            <button data-action="theme-inverted" type="button">Theme: Inverted Ink</button>
             <hr>
+            <button data-action="toggle-sound" type="button" id="lbl-sound">Sound FX: OFF</button>
             <button data-action="tidy-windows" type="button">Cascade Windows</button>
           </div>
         </div>
+
+        <div class="menu-wrap">
+          <button class="menu-trigger" data-menu="apps" type="button">Apps</button>
+          <div class="menu-dropdown" id="menu-apps" hidden>
+            <button data-action="open-welcome" type="button">Welcome + Dials</button>
+            <button data-action="open-monitor" type="button">System Monitor</button>
+            <button data-action="open-tools" type="button">Tools.txt</button>
+            <button data-action="open-projects" type="button">Projects/</button>
+            <button data-action="open-notes" type="button">Notes.txt</button>
+            <button data-action="open-paint" type="button">Paint.exe</button>
+            <button data-action="open-terminal" type="button">Terminal.exe</button>
+            <button data-action="open-snake" type="button">Snake.exe</button>
+            <button data-action="open-connect" type="button">Connect.app</button>
+          </div>
+        </div>
+
         <div class="menu-wrap">
           <button class="menu-trigger" data-menu="special" type="button">Special</button>
           <div class="menu-dropdown" id="menu-special" hidden>
+            <button data-action="respin-dials" type="button">Re-Spin Slot Dials</button>
             <button data-action="snake-auto" type="button">Snake Auto-Pilot</button>
             <button data-action="open-trash" type="button">Open Trash...</button>
+            <button data-action="replay-boot" type="button">Replay Boot Splash</button>
             <button data-action="about-mac" type="button">About This Mac</button>
           </div>
         </div>
       </div>
 
       <svg class="menu-scribble" viewBox="0 0 90 18" aria-hidden="true">
-        <path d="M2 12 L10 5 L18 13 L26 4 L34 12 L42 5 L50 13 L58 6 L66 12 L74 5 L86 11" fill="none" stroke="#141414" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M2 12 L10 5 L18 13 L26 4 L34 12 L42 5 L50 13 L58 6 L66 12 L74 5 L86 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
       </svg>
 
       <div class="menubar-right">
+        <button class="menu-search-btn" id="btn-spotlight" type="button" title="Quick Launcher (Ctrl+K)">&#x2315; Ctrl+K</button>
         <span id="menu-clock" class="menu-clock">--:--</span>
         <span class="menu-finder">Finder</span>
       </div>
     </header>
 
-    <!-- Desktop Icons -->
+    <!-- Desktop Icons (Right lane on desktop, top row on mobile) -->
     <aside class="desktop-icons" aria-label="Desktop Shortcuts">
       <button class="d-icon" data-open="welcome" type="button">
         <img src="./media/icon_hd.png" alt="Macintosh HD">
-        <span>Macintosh HD</span>
+        <span>Welcome</span>
+      </button>
+      <button class="d-icon" data-open="finder" type="button">
+        <img src="./media/icon_folder.png" alt="Finder">
+        <span>Finder</span>
+      </button>
+      <button class="d-icon" data-open="terminal" type="button">
+        <span class="badge-icon dark">&gt;_</span>
+        <span>Terminal</span>
+      </button>
+      <button class="d-icon" data-open="paint" type="button">
+        <span class="badge-icon red">PX</span>
+        <span>Paint.exe</span>
+      </button>
+      <button class="d-icon" data-open="notes" type="button">
+        <span class="badge-icon cream">NT</span>
+        <span>Notes.txt</span>
       </button>
       <button class="d-icon" data-open="snake" type="button">
-        <span class="snake-desktop-badge">SNK</span>
+        <span class="badge-icon lime">SNK</span>
         <span>Snake.exe</span>
       </button>
-      <button class="d-icon" data-open="projects" type="button">
-        <img src="./media/icon_folder.png" alt="Projects">
-        <span>Projects</span>
-      </button>
       <button class="d-icon" data-open="trash" type="button">
-        <img src="./media/icon_trash.png" alt="Trash" id="desk-trash-img">
+        <img src="./media/icon_trash.png" alt="Trash">
         <span>Trash</span>
       </button>
     </aside>
@@ -81,13 +131,50 @@
     <!-- Windows Layer -->
     <main id="windows-layer" class="windows-layer"></main>
 
+    <!-- Right-Click Desktop Context Menu -->
+    <div id="context-menu" class="context-menu" hidden>
+      <button data-action="new-note" type="button">New Sticky Note</button>
+      <button data-action="open-terminal" type="button">Open Terminal.exe</button>
+      <button data-action="open-spotlight" type="button">Quick Launcher (Ctrl+K)</button>
+      <hr>
+      <button data-action="cycle-theme" type="button">Cycle Wallpaper</button>
+      <button data-action="tidy-windows" type="button">Cascade Windows</button>
+      <button data-action="open-monitor" type="button">System Monitor</button>
+      <hr>
+      <button data-action="reset-layout" type="button">Reset Desktop</button>
+    </div>
+
+    <!-- Quick Launcher / Spotlight (Ctrl+K) -->
+    <div id="spotlight" class="spotlight-backdrop" hidden>
+      <div class="spotlight-box" role="dialog" aria-label="Quick Launcher">
+        <div class="spotlight-head">
+          <span>&gt;_</span>
+          <input id="spotlight-input" type="text" placeholder="Search apps, repos, tools, commands..." autocomplete="off">
+          <button id="spotlight-close" type="button" class="q-btn" style="padding:2px 6px">ESC</button>
+        </div>
+        <div id="spotlight-results" class="spotlight-results"></div>
+      </div>
+    </div>
+
+    <!-- Get Info Modal -->
+    <div id="info-modal" class="spotlight-backdrop" hidden>
+      <div class="info-box win active" role="dialog" aria-label="Get Info">
+        <div class="win-titlebar">
+          <button class="win-box-btn close" id="info-close" type="button" aria-label="Close Get Info"></button>
+          <span class="win-title" id="info-title">Get Info</span>
+          <span style="width:13px"></span>
+        </div>
+        <div class="win-body" id="info-body"></div>
+      </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="toast" class="toast" hidden></div>
 
-    <!-- Bottom Colophon Status Bar -->
+    <!-- Live Bottom Taskbar / Dock -->
     <footer class="status-bar">
-      <span id="status-left">SYSTEM 6.0.8 // UR-SRIRAM</span>
-      <span id="status-right">DRAG WINDOWS &#x2022; CLICK TOOLS TO FILTER &#x2022; ARROWS/WASD FOR SNAKE</span>
+      <div id="taskbar" class="taskbar"></div>
+      <div id="status-stats" class="status-stats">--</div>
     </footer>
   </div>
 
