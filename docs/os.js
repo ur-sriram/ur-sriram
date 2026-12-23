@@ -144,12 +144,14 @@
 
   function defaultLayout() {
     const vw = window.innerWidth;
-    const col2 = Math.min(Math.max(545, Math.round(vw * 0.48)), 600);
-    const col1W = Math.min(500, Math.max(400, col2 - 44));
-    const col2W = Math.min(500, Math.max(380, vw - col2 - 110));
+    const avail = Math.max(760, vw - 124); // Reserve right lane for desktop icons!
+    const gap = 24;
+    const col1W = Math.min(500, Math.round((avail - gap) * 0.48));
+    const col2W = Math.min(500, avail - gap - col1W - 20);
+    const col2 = 24 + col1W + gap;
     return {
       welcome:  { x: 24, y: 18, w: col1W },
-      snake:    { x: 24, y: 274, w: Math.min(560, col1W + 40) },
+      snake:    { x: 24, y: 274, w: col1W },
       tools:    { x: col2, y: 18, w: col2W },
       projects: { x: col2, y: 318, w: col2W },
       about:    { x: 24, y: 544, w: col1W },
@@ -186,8 +188,12 @@
     toast("Cascaded all windows.");
   }
 
-  // Happy Mac Blink + Typing Loop
+  // Happy Mac Blink + Typing Loop (preload variants to avoid aborted swaps)
   function startHeroEffects(tagline) {
+    ["./media/mac_blink.png", "./media/mac_led.png", "./media/mac_open.png"].forEach((u) => {
+      const img = new Image();
+      img.src = u;
+    });
     const mac = $("#hero-mac");
     const promptEl = $("#hero-prompt-text");
     let i = 0;
