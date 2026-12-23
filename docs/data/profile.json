@@ -1,0 +1,380 @@
+{
+  "_readme": "Edit any field below, then run: python scripts/build_readme.py \u2014 regenerates header.gif, PNG sections, SVGs, and README.md. All repos, stars, languages, tech stack, and stats are pulled from real GitHub data for ur-sriram. Fields marked '(edit me)' are starter copy you asked to customize later.",
+  "identity": {
+    "github_id": "ur-sriram",
+    "greeting": "Hi, I'm Sriram",
+    "role": "Full-Stack Dev / AI Agents / Student",
+    "tagline": "shipping loud tools, breaking quiet defaults.",
+    "meta_left": "System 6.0.8",
+    "meta_center": "Based in: India",
+    "meta_right": "Focus: Web, Edge & AI",
+    "_edit_me": "Customize role, tagline, meta_center (e.g. Coimbatore, India), and meta_right (e.g. your major/year) anytime."
+  },
+  "palette": {
+    "bg_dark": "#141414",
+    "bg_charcoal": "#1C1C1C",
+    "paper": "#EFE9DC",
+    "paper_alt": "#F4EFE4",
+    "ink": "#111111",
+    "muted": "#4A463E",
+    "accent_lime": "#E5F344",
+    "accent_red": "#D93030",
+    "tape": "#D7CCB4"
+  },
+  "about": {
+    "_edit_me": "Starter editorial copy \u2014 rewrite in your own voice whenever ready.",
+    "window_title": "About Me.txt",
+    "headline": "A builder, tinkerer, and CS student.",
+    "line1": "I like turning rough ideas into sharp software with clean architecture & edge speed.",
+    "lines": [
+      "Currently building full-stack platforms, multi-agent developer workflows, and",
+      "campus utilities from scratch \u2014 mixing raw engineering with indie-zine taste."
+    ]
+  },
+  "tools": {
+    "window_title": "Tools I've Worked With.txt",
+    "categories": [
+      {
+        "label": "Languages",
+        "icon": "code",
+        "items": [
+          "TypeScript",
+          "JavaScript",
+          "Python",
+          "SQL",
+          "Java",
+          "HTML5",
+          "CSS3"
+        ]
+      },
+      {
+        "label": "Frontend",
+        "icon": "window",
+        "items": [
+          "React",
+          "Next.js",
+          "Vite",
+          "Tailwind",
+          "Leaflet",
+          "Framer"
+        ]
+      },
+      {
+        "label": "Backend",
+        "icon": "gear",
+        "items": [
+          "Node.js",
+          "Express",
+          "tRPC",
+          "Drizzle",
+          "Playwright",
+          "Turborepo"
+        ]
+      },
+      {
+        "label": "Data & Edge",
+        "icon": "db",
+        "items": [
+          "Workers",
+          "Durable Obj",
+          "D1",
+          "Supabase",
+          "Postgres",
+          "MySQL"
+        ]
+      },
+      {
+        "label": "AI & Tools",
+        "icon": "bot",
+        "items": [
+          "AI Agents",
+          "MCP",
+          "Docker",
+          "Git",
+          "GitHub",
+          "Vitest"
+        ]
+      }
+    ]
+  },
+  "projects": {
+    "ticker": "SELECTED BUILDS // OPEN SOURCE // CLOUDFLARE EDGE // AI AGENTS // CAMPUS TOOLS",
+    "items": [
+      {
+        "slug": "wa-crm",
+        "title": "wa-crm.app",
+        "repo": "wa-crm",
+        "desc": "Multi-tenant WhatsApp CRM & AI sales agent on Cloudflare Workers, DO & D1.",
+        "lang": "TypeScript",
+        "badge": "EDGE",
+        "stars": 0,
+        "url": "https://github.com/ur-sriram/wa-crm",
+        "accent": "lime"
+      },
+      {
+        "slug": "boilerplate",
+        "title": "boilerplate.sh",
+        "repo": "boilerplate",
+        "desc": "AI coding agent workspace: 377 skills, guardrails & 10-suite verification.",
+        "lang": "JavaScript",
+        "badge": "LIVE",
+        "stars": 3,
+        "url": "https://github.com/ur-sriram/boilerplate",
+        "accent": "red"
+      },
+      {
+        "slug": "neura-ai",
+        "title": "neura-ai.sys",
+        "repo": "neura-ai",
+        "desc": "Full-stack AI app built with React, tRPC, Drizzle ORM, Python & Docker.",
+        "lang": "TS / Python",
+        "badge": "AI",
+        "stars": 4,
+        "url": "https://github.com/ur-sriram/neura-ai",
+        "accent": "red"
+      },
+      {
+        "slug": "siet-lms",
+        "title": "siet-lms.ext",
+        "repo": "siet-lms",
+        "desc": "Campus LMS Chrome extension backed by Supabase & PLpgSQL migrations.",
+        "lang": "TS / SQL",
+        "badge": "LIVE",
+        "stars": 2,
+        "url": "https://github.com/ur-sriram/siet-lms",
+        "accent": "lime"
+      },
+      {
+        "slug": "hackathon-finder",
+        "title": "hackathon-finder",
+        "repo": "Hackathon-finder",
+        "desc": "Hackathon aggregator using Playwright, Cheerio, Express, tRPC & React.",
+        "lang": "JS / TS",
+        "badge": "APP",
+        "stars": 0,
+        "url": "https://github.com/ur-sriram/Hackathon-finder",
+        "accent": "lime"
+      },
+      {
+        "slug": "coimbatore-map",
+        "title": "cbe-startup-map",
+        "repo": "coimbatore-startup-map",
+        "desc": "Interactive startup ecosystem map built with React, Leaflet & Express.",
+        "lang": "TypeScript",
+        "badge": "MAP",
+        "stars": 0,
+        "url": "https://github.com/ur-sriram/coimbatore-startup-map",
+        "accent": "red"
+      }
+    ]
+  },
+  "upto": {
+    "_edit_me": "Starter bullets \u2014 swap in what you're learning, building, and into off-keyboard.",
+    "window_title": "What I'm Up To.txt",
+    "bullets": [
+      [
+        "Shipping Cloudflare edge apps, Durable Objects",
+        "workflows, and multi-agent developer tooling."
+      ],
+      [
+        "Turning campus pain points into fast tools \u2014",
+        "extensions, trackers, and hackathon leaderboards."
+      ],
+      [
+        "Off-keyboard: chasing indie design references,",
+        "late-night hackathons, and loud playlists."
+      ]
+    ]
+  },
+  "connect": {
+    "ticker": "CONNECT // FIND ME ONLINE // @UR-SRIRAM // OPEN FOR COLLABS & WEIRD IDEAS",
+    "_edit_me": "LinkedIn and X URLs were derived from your handle 'ur-sriram' \u2014 update if different.",
+    "cards": [
+      {
+        "slug": "linkedin",
+        "window_title": "Connect - LinkedIn",
+        "label": "LinkedIn",
+        "subtitle": "@ur-sriram",
+        "cta": "OPEN",
+        "url": "https://www.linkedin.com/in/ur-sriram",
+        "icon": "linkedin",
+        "accent": "lime"
+      },
+      {
+        "slug": "github",
+        "window_title": "Connect - GitHub",
+        "label": "GitHub",
+        "subtitle": "github.com/ur-sriram",
+        "cta": "OPEN",
+        "url": "https://github.com/ur-sriram",
+        "icon": "github",
+        "accent": "red"
+      },
+      {
+        "slug": "x",
+        "window_title": "Connect - X",
+        "label": "X / Twitter",
+        "subtitle": "@ur-sriram",
+        "cta": "OPEN",
+        "url": "https://x.com/ur-sriram",
+        "icon": "x",
+        "accent": "red"
+      },
+      {
+        "slug": "showcase",
+        "window_title": "Connect - Live",
+        "label": "Live Showcase",
+        "subtitle": "boilerplate docs",
+        "cta": "OPEN",
+        "url": "https://ur-sriram.github.io/boilerplate/",
+        "icon": "globe",
+        "accent": "lime"
+      }
+    ]
+  },
+  "stats": {
+    "repos": 17,
+    "commits": 148,
+    "prs": 13,
+    "issues": 3,
+    "as_of": "DEC 2026",
+    "contribs": 198
+  },
+  "os_url": "https://ur-sriram.github.io/ur-sriram/",
+  "snake": {
+    "window_title": "Contributions.exe",
+    "loop_seconds": 15.0,
+    "cell_colors": {
+      "NONE": "#E2D9C6",
+      "FIRST_QUARTILE": "#B5AB96",
+      "SECOND_QUARTILE": "#D93030",
+      "THIRD_QUARTILE": "#E5F344",
+      "FOURTH_QUARTILE": "#141414"
+    },
+    "snake_fill": "#E5F344",
+    "snake_stroke": "#111111",
+    "snake_accent": "#D93030"
+  },
+  "archive": [
+    {
+      "name": "ur-sriram",
+      "lang": "-",
+      "stars": 0,
+      "url": "https://github.com/ur-sriram/ur-sriram",
+      "homepage": "",
+      "desc": ""
+    },
+    {
+      "name": "wa-crm",
+      "lang": "TypeScript",
+      "stars": 0,
+      "url": "https://github.com/ur-sriram/wa-crm",
+      "homepage": "",
+      "desc": ""
+    },
+    {
+      "name": "Siet-hackerrank-leaderboard",
+      "lang": "TypeScript",
+      "stars": 0,
+      "url": "https://github.com/ur-sriram/Siet-hackerrank-leaderboard",
+      "homepage": "",
+      "desc": ""
+    },
+    {
+      "name": "boilerplate",
+      "lang": "JavaScript",
+      "stars": 3,
+      "url": "https://github.com/ur-sriram/boilerplate",
+      "homepage": "https://ur-sriram.github.io/boilerplate/",
+      "desc": "A ready-made workspace for AI coding agents: 377 wired skills, project-local guardrails and a 10-suite verification runner."
+    },
+    {
+      "name": "Project",
+      "lang": "-",
+      "stars": 0,
+      "url": "https://github.com/ur-sriram/Project",
+      "homepage": "",
+      "desc": ""
+    },
+    {
+      "name": "portfolio",
+      "lang": "-",
+      "stars": 0,
+      "url": "https://github.com/ur-sriram/portfolio",
+      "homepage": "",
+      "desc": ""
+    },
+    {
+      "name": "job-search-ai",
+      "lang": "-",
+      "stars": 0,
+      "url": "https://github.com/ur-sriram/job-search-ai",
+      "homepage": "",
+      "desc": ""
+    },
+    {
+      "name": "neura-ai",
+      "lang": "TypeScript",
+      "stars": 4,
+      "url": "https://github.com/ur-sriram/neura-ai",
+      "homepage": "",
+      "desc": ""
+    },
+    {
+      "name": "coimbatore-startup-map",
+      "lang": "TypeScript",
+      "stars": 0,
+      "url": "https://github.com/ur-sriram/coimbatore-startup-map",
+      "homepage": "",
+      "desc": ""
+    },
+    {
+      "name": "scraper",
+      "lang": "TypeScript",
+      "stars": 0,
+      "url": "https://github.com/ur-sriram/scraper",
+      "homepage": "",
+      "desc": "AI-Powered LinkedIn Data Extraction"
+    },
+    {
+      "name": "Hackathon-finder",
+      "lang": "JavaScript",
+      "stars": 0,
+      "url": "https://github.com/ur-sriram/Hackathon-finder",
+      "homepage": "",
+      "desc": ""
+    },
+    {
+      "name": "hermes-eva-files",
+      "lang": "Java",
+      "stars": 1,
+      "url": "https://github.com/ur-sriram/hermes-eva-files",
+      "homepage": "",
+      "desc": ""
+    },
+    {
+      "name": "attendance-tracker",
+      "lang": "TypeScript",
+      "stars": 1,
+      "url": "https://github.com/ur-sriram/attendance-tracker",
+      "homepage": "https://attendance-tracker-lilac-beta.vercel.app",
+      "desc": ""
+    },
+    {
+      "name": "siet-lms",
+      "lang": "TypeScript",
+      "stars": 2,
+      "url": "https://github.com/ur-sriram/siet-lms",
+      "homepage": "https://siet-lms.vercel.app",
+      "desc": "an chrome extension"
+    },
+    {
+      "name": "siet-lms-portal-2.0",
+      "lang": "TypeScript",
+      "stars": 1,
+      "url": "https://github.com/ur-sriram/siet-lms-portal-2.0",
+      "homepage": "",
+      "desc": ""
+    }
+  ]
+}

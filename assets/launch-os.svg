@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="76" viewBox="0 0 900 76" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace">
+  <defs>
+    <pattern id="os-dot" width="6" height="6" patternUnits="userSpaceOnUse">
+      <rect width="6" height="6" fill="#141414"/>
+      <rect width="1" height="1" fill="#2E2C28"/>
+    </pattern>
+  </defs>
+  <rect width="900" height="76" fill="url(#os-dot)"/>
+  <!-- Torn lime edge accent behind button -->
+  <polygon points="18,52 96,49 180,54 270,50 310,68 210,65 112,70 18,66" fill="#E5F344"/>
+  <polygon points="620,6 710,4 800,8 882,5 884,22 790,18 696,23 620,19" fill="#D93030"/>
+  <!-- Hard shadow + cream interactive System 6 banner -->
+  <rect x="29" y="16" width="852" height="48" fill="#090909"/>
+  <rect x="24" y="11" width="852" height="48" fill="#EFE9DC" stroke="#111111" stroke-width="2.4">
+    <animate attributeName="stroke" values="#111111;#D93030;#111111" dur="3.6s" repeatCount="indefinite"/>
+  </rect>
+  <!-- Mini blinking Mac icon badge -->
+  <rect x="42" y="19" width="28" height="32" rx="3" fill="#F4EFE4" stroke="#111111" stroke-width="2"/>
+  <rect x="46" y="23" width="20" height="16" fill="#EFE9DC" stroke="#111111" stroke-width="1.6"/>
+  <rect x="51" y="27" width="2.5" height="4.5" fill="#111111">
+    <animate attributeName="height" values="4.5;4.5;0.9;4.5" keyTimes="0;0.9;0.94;1" dur="4s" repeatCount="indefinite"/>
+  </rect>
+  <rect x="58.5" y="27" width="2.5" height="4.5" fill="#111111">
+    <animate attributeName="height" values="4.5;4.5;0.9;4.5" keyTimes="0;0.9;0.94;1" dur="4s" repeatCount="indefinite"/>
+  </rect>
+  <path d="M50 35 Q56 39 62 35" fill="none" stroke="#111111" stroke-width="1.5"/>
+  <rect x="48" y="44" width="10" height="2" fill="#111111"/>
+  <circle cx="62" cy="45" r="1.4" fill="#D93030">
+    <animate attributeName="opacity" values="1;0.2;1" dur="1.6s" repeatCount="indefinite"/>
+  </circle>
+  <!-- Copy -->
+  <text x="86" y="33" font-size="15.5" font-weight="700" fill="#111111">INTERACTIVE SYSTEM 6 DESKTOP</text>
+  <text x="86" y="49" font-size="10.8" fill="#4A463E">drag windows  &#x2022;  filter tools  &#x2022;  play Snake.exe on live GitHub graph</text>
+  <!-- CTA button with pulsing lime border + gentle arrow nudge -->
+  <rect x="650" y="18" width="212" height="34" rx="6" fill="none" stroke="#E5F344" stroke-width="3">
+    <animate attributeName="stroke-width" values="3;1;3" dur="2.1s" repeatCount="indefinite"/>
+  </rect>
+  <rect x="654" y="21" width="204" height="28" rx="5" fill="#111111"/>
+  <text x="744" y="39" font-size="12" font-weight="700" text-anchor="middle" fill="#E5F344">BOOT OS</text>
+  <text x="794" y="39" font-size="13" font-weight="700" text-anchor="middle" fill="#EFE9DC">&#x2197;
+    <animateTransform attributeName="transform" type="translate" values="0,0;3,-2;0,0" dur="1.8s" repeatCount="indefinite"/>
+  </text>
+  <rect x="814" y="28" width="7" height="13" fill="#E5F344">
+    <animate attributeName="opacity" values="1;0;1" dur="1.0s" repeatCount="indefinite" calcMode="discrete"/>
+  </rect>
+</svg>

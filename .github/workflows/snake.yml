@@ -1,0 +1,39 @@
+name: Update Contribution Snake
+
+on:
+  schedule:
+    # Daily auto-refresh at 02:17 UTC
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  snake:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch real contributions and rebuild snake.svg
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/build_snake.py --fetch --update-footer
+
+      - name: Commit updated snake if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/contributions.json docs/data/contributions.json assets/snake.svg assets/footer-stamp.svg
+          if git diff --cached --quiet; then
+            echo "No contribution changes to commit."
+          else
+            git commit -m "chore(snake): auto-update contribution snake [skip ci]"
+            git push
+          fi

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ur-sriram // System 6 Editorial Punk OS</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div id="desk" class="desk">
+    <!-- Finder Menu Bar -->
+    <header id="menubar" class="menubar" role="menubar">
+      <div class="menubar-left">
+        <button class="menu-apple" id="btn-apple" type="button" title="About This Mac" aria-label="About This Mac">
+          <svg width="13" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <circle cx="5.5" cy="10" r="4.2"/>
+            <circle cx="10.5" cy="10" r="4.2"/>
+            <rect x="7.5" y="1" width="2" height="4.5" transform="rotate(24 8.5 3)"/>
+          </svg>
+        </button>
+        <div class="menu-wrap">
+          <button class="menu-trigger" data-menu="file" type="button">File</button>
+          <div class="menu-dropdown" id="menu-file" hidden>
+            <button data-action="open-all" type="button">Open All Windows</button>
+            <button data-action="open-snake" type="button">Launch Snake.exe</button>
+            <button data-action="reset-layout" type="button">Reset Desktop</button>
+            <hr>
+            <button data-action="open-github" type="button">View GitHub Repo &#x2197;</button>
+          </div>
+        </div>
+        <div class="menu-wrap">
+          <button class="menu-trigger" data-menu="view" type="button">View</button>
+          <div class="menu-dropdown" id="menu-view" hidden>
+            <button data-action="toggle-grid" type="button">Toggle Acid Grid</button>
+            <button data-action="toggle-grain" type="button">Toggle Xerox Grain</button>
+            <button data-action="toggle-sound" type="button" id="lbl-sound">Sound FX: OFF</button>
+            <hr>
+            <button data-action="tidy-windows" type="button">Cascade Windows</button>
+          </div>
+        </div>
+        <div class="menu-wrap">
+          <button class="menu-trigger" data-menu="special" type="button">Special</button>
+          <div class="menu-dropdown" id="menu-special" hidden>
+            <button data-action="snake-auto" type="button">Snake Auto-Pilot</button>
+            <button data-action="open-trash" type="button">Open Trash...</button>
+            <button data-action="about-mac" type="button">About This Mac</button>
+          </div>
+        </div>
+      </div>
+
+      <svg class="menu-scribble" viewBox="0 0 90 18" aria-hidden="true">
+        <path d="M2 12 L10 5 L18 13 L26 4 L34 12 L42 5 L50 13 L58 6 L66 12 L74 5 L86 11" fill="none" stroke="#141414" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>
+
+      <div class="menubar-right">
+        <span id="menu-clock" class="menu-clock">--:--</span>
+        <span class="menu-finder">Finder</span>
+      </div>
+    </header>
+
+    <!-- Desktop Icons -->
+    <aside class="desktop-icons" aria-label="Desktop Shortcuts">
+      <button class="d-icon" data-open="welcome" type="button">
+        <img src="./media/icon_hd.png" alt="Macintosh HD">
+        <span>Macintosh HD</span>
+      </button>
+      <button class="d-icon" data-open="snake" type="button">
+        <span class="snake-desktop-badge">SNK</span>
+        <span>Snake.exe</span>
+      </button>
+      <button class="d-icon" data-open="projects" type="button">
+        <img src="./media/icon_folder.png" alt="Projects">
+        <span>Projects</span>
+      </button>
+      <button class="d-icon" data-open="trash" type="button">
+        <img src="./media/icon_trash.png" alt="Trash" id="desk-trash-img">
+        <span>Trash</span>
+      </button>
+    </aside>
+
+    <!-- Windows Layer -->
+    <main id="windows-layer" class="windows-layer"></main>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast" hidden></div>
+
+    <!-- Bottom Colophon Status Bar -->
+    <footer class="status-bar">
+      <span id="status-left">SYSTEM 6.0.8 // UR-SRIRAM</span>
+      <span id="status-right">DRAG WINDOWS &#x2022; CLICK TOOLS TO FILTER &#x2022; ARROWS/WASD FOR SNAKE</span>
+    </footer>
+  </div>
+
+  <script src="./os.js" defer></script>
+</body>
+</html>
