@@ -1,0 +1,1160 @@
+#!/usr/bin/env python3
+"""
+Hybrid Editorial Punk / Macintosh System 6 README Generator for ur-sriram.
+
+Reads `profile.json` + Nano Banana plates in `assets/raw/` and emits:
+  - assets/header.gif         (animated 900x360 hero: blinking Happy Mac, typing tagline, wiggling Trash)
+  - assets/about.png          (900x240 About Me.txt zine window)
+  - assets/tools.png          (900x430 Tools I've Worked With.txt zine window)
+  - assets/upto.png           (900x255 What I'm Up To.txt zine window)
+  - assets/ticker-builds.svg  (900x44 animated marquee divider)
+  - assets/proj-*.svg         (6 clickable 440x176 System 6 zine project cards)
+  - assets/ticker-connect.svg (900x44 animated marquee divider)
+  - assets/connect-*.svg      (4 clickable 440x156 System 6 Connect cards)
+  - assets/footer-stamp.svg   (900x52 animated EOF colophon bar)
+  - README.md                 (clean GitHub-compatible HTML/Markdown layout)
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import math
+import random
+from collections import deque
+from pathlib import Path
+from typing import Iterable
+
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+
+ROOT = Path(__file__).resolve().parent.parent
+RAW_DIR = ROOT / "assets" / "raw"
+ASSETS_DIR = ROOT / "assets"
+PROFILE_PATH = ROOT / "profile.json"
+
+FONT_DIR = Path(r"C:\Windows\Fonts")
+SCALE = 2  # 2x supersampling for razor-sharp composited typography and ink strokes
+
+
+# ---------------------------------------------------------------------------
+# Color & Font Helpers
+# ---------------------------------------------------------------------------
+
+def hex_rgb(value: str) -> tuple[int, int, int]:
+    h = value.lstrip("#")
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+
+
+def hex_rgba(value: str, alpha: int = 255) -> tuple[int, int, int, int]:
+    r, g, b = hex_rgb(value)
+    return (r, g, b, alpha)
+
+
+def load_font(candidates: Iterable[str], size: int) -> ImageFont.FreeTypeFont:
+    for name in candidates:
+        fp = FONT_DIR / name
+        if fp.exists():
+            return ImageFont.truetype(str(fp), size)
+    return ImageFont.load_default()
+
+
+def font_mono_bold(size: int) -> ImageFont.FreeTypeFont:
+    return load_font(["consolab.ttf", "courbd.ttf", "CascadiaMono.ttf"], size * SCALE)
+
+
+def font_mono(size: int) -> ImageFont.FreeTypeFont:
+    return load_font(["CascadiaMono.ttf", "consola.ttf", "cour.ttf"], size * SCALE)
+
+
+def font_display(size: int) -> ImageFont.FreeTypeFont:
+    return load_font(["arialbd.ttf", "bahnschrift.ttf", "impact.ttf"], size * SCALE)
+
+
+def font_typewriter(size: int) -> ImageFont.FreeTypeFont:
+    return load_font(["cour.ttf", "consola.ttf", "CascadiaMono.ttf"], size * SCALE)
+
+
+def font_typewriter_bold(size: int) -> ImageFont.FreeTypeFont:
+    return load_font(["courbd.ttf", "consolab.ttf"], size * SCALE)
+
+
+# ---------------------------------------------------------------------------
+# Background Removal (Border Flood-Fill so Cream Interiors Stay Opaque!)
+# ---------------------------------------------------------------------------
+
+def border_flood_alpha(
+    img_rgb: Image.Image,
+    is_bg_fn,
+    seed_extra: list[tuple[int, int]] | None = None,
+    feather: float = 0.8,
+) -> Image.Image:
+    """Remove only background pixels connected to image borders (or extra seeds)."""
+    arr = np.asarray(img_rgb.convert("RGB"), dtype=np.int16)
+    h, w = arr.shape[:2]
+    bg_candidate = is_bg_fn(arr)
+    visited = np.zeros((h, w), dtype=bool)
+    q: deque[tuple[int, int]] = deque()
+
+    def push(x: int, y: int) -> None:
+        if 0 <= x < w and 0 <= y < h and not visited[y, x] and bg_candidate[y, x]:
+            visited[y, x] = True
+            q.append((x, y))
+
+    for x in range(w):
+        push(x, 0)
+        push(x, h - 1)
+    for y in range(h):
+        push(0, y)
+        push(w - 1, y)
+    if seed_extra:
+        for sx, sy in seed_extra:
+            push(sx, sy)
+
+    while q:
+        x, y = q.popleft()
+        if x > 0 and not visited[y, x - 1] and bg_candidate[y, x - 1]:
+            visited[y, x - 1] = True
+            q.append((x - 1, y))
+        if x + 1 < w and not visited[y, x + 1] and bg_candidate[y, x + 1]:
+            visited[y, x + 1] = True
+            q.append((x + 1, y))
+        if y > 0 and not visited[y - 1, x] and bg_candidate[y - 1, x]:
+            visited[y - 1, x] = True
+            q.append((x, y - 1))
+        if y + 1 < h and not visited[y + 1, x] and bg_candidate[y + 1, x]:
+            visited[y + 1, x] = True
+            q.append((x, y + 1))
+
+    alpha = np.where(visited, 0, 255).astype(np.uint8)
+    alpha_img = Image.fromarray(alpha, mode="L")
+    if feather > 0:
+        alpha_img = alpha_img.filter(ImageFilter.GaussianBlur(radius=feather))
+        # Tighten alpha slightly so outer halos vanish while edges stay anti-aliased
+        a = np.asarray(alpha_img, dtype=np.float32)
+        a = np.clip((a - 90.0) * (255.0 / 150.0), 0, 255).astype(np.uint8)
+        alpha_img = Image.fromarray(a, mode="L")
+
+    out = img_rgb.convert("RGBA")
+    out.putalpha(alpha_img)
+    return out
+
+
+def trim_alpha(img: Image.Image, pad: int = 2) -> Image.Image:
+    bbox = img.getbbox()
+    if not bbox:
+        return img
+    x0, y0, x1, y1 = bbox
+    return img.crop((
+        max(0, x0 - pad),
+        max(0, y0 - pad),
+        min(img.width, x1 + pad),
+        min(img.height, y1 + pad),
+    ))
+
+
+def is_white_bg(arr: np.ndarray) -> np.ndarray:
+    r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+    mx = np.maximum(np.maximum(r, g), b)
+    mn = np.minimum(np.minimum(r, g), b)
+    return (mn > 228) & ((mx - mn) < 22)
+
+
+def is_dark_bg(arr: np.ndarray) -> np.ndarray:
+    r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+    mx = np.maximum(np.maximum(r, g), b)
+    mn = np.minimum(np.minimum(r, g), b)
+    return (mx < 46) & ((mx - mn) < 18)
+
+
+def remove_interior_dark_holes(rgba: Image.Image, max_val: int = 38) -> Image.Image:
+    """Clear uniform dark background visible inside closed safety-pin wire loops."""
+    arr = np.asarray(rgba, dtype=np.int16)
+    rgb = arr[:, :, :3]
+    a = arr[:, :, 3].copy()
+    r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
+    mx = np.maximum(np.maximum(r, g), b)
+    mn = np.minimum(np.minimum(r, g), b)
+    # Dark neutral pixels (charcoal backdrop visible inside metal loop)
+    holes = (mx < max_val) & ((mx - mn) < 12)
+    a[holes] = 0
+    alpha_img = Image.fromarray(a.astype(np.uint8), mode="L").filter(ImageFilter.GaussianBlur(0.5))
+    out = rgba.copy()
+    out.putalpha(alpha_img)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Sprite Library (Sliced Once from Nano Banana Plates)
+# ---------------------------------------------------------------------------
+
+class CollageKit:
+    def __init__(self, raw_dir: Path) -> None:
+        self.bg_dark = Image.open(raw_dir / "bg_photocopy.jpg").convert("RGB")
+        self.paper_cream = Image.open(raw_dir / "paper_cream.jpg").convert("RGB")
+
+        # Happy Mac (preserve exact eye coordinates before trimming)
+        mac_rgb = Image.open(raw_dir / "happy_mac_punk.jpg").convert("RGB")
+        mac_rgba = border_flood_alpha(mac_rgb, is_white_bg, feather=0.6)
+        mb = mac_rgba.getbbox()
+        self.mac_eye_boxes_raw = [(428, 330, 470, 383), (553, 330, 595, 383)]
+        self.mac_eye_color = tuple(int(v) for v in np.asarray(mac_rgb)[350, 512])
+        self.mac_open = mac_rgba.crop(mb)
+        self.mac_offset = (mb[0], mb[1])
+
+        # Precompute blinked Happy Mac frame
+        mac_blink = self.mac_open.copy()
+        bd = ImageDraw.Draw(mac_blink)
+        for ex0, ey0, ex1, ey1 in self.mac_eye_boxes_raw:
+            rx0, ry0 = ex0 - mb[0], ey0 - mb[1]
+            rx1, ry1 = ex1 - mb[0], ey1 - mb[1]
+            # Fill eye area with sampled CRT cream, draw crisp closed-eye dash
+            bd.rectangle((rx0 - 2, ry0 - 2, rx1 + 2, ry1 + 2), fill=(*self.mac_eye_color, 255))
+            mid_y = (ry0 + ry1) // 2 + 12
+            bd.rounded_rectangle((rx0 - 4, mid_y - 4, rx1 + 4, mid_y + 4), radius=3, fill=(24, 24, 24, 255))
+        self.mac_blink = mac_blink
+
+        # Desktop icons (HD, Folder, Trash)
+        icons_rgb = Image.open(raw_dir / "desktop_icons.jpg").convert("RGB")
+        iw, ih = icons_rgb.size
+        self.icon_hd = trim_alpha(border_flood_alpha(icons_rgb.crop((0, 0, iw // 3, ih)), is_white_bg))
+        self.icon_folder = trim_alpha(border_flood_alpha(icons_rgb.crop((iw // 3, 0, 2 * iw // 3, ih)), is_white_bg))
+        self.icon_trash = trim_alpha(border_flood_alpha(icons_rgb.crop((2 * iw // 3, 0, iw, ih)), is_white_bg))
+
+        # Punk smiley mascot
+        mascot_rgb = Image.open(raw_dir / "mascot_punk.jpg").convert("RGB")
+        self.mascot = trim_alpha(border_flood_alpha(mascot_rgb, is_white_bg, feather=0.6))
+
+        # Masking tape & safety pins (dark charcoal background)
+        tp_rgb = Image.open(raw_dir / "tape_pins.jpg").convert("RGB")
+        tw, th = tp_rgb.size
+        self.tape_a = trim_alpha(border_flood_alpha(tp_rgb.crop((0, 0, tw // 2, th // 2)), is_dark_bg, feather=0.6))
+        self.tape_b = trim_alpha(border_flood_alpha(tp_rgb.crop((tw // 2, 0, tw, th // 2)), is_dark_bg, feather=0.6))
+        pin_h = border_flood_alpha(tp_rgb.crop((0, th // 2, tw // 2, th)), is_dark_bg, feather=0.5)
+        self.pin_h = trim_alpha(remove_interior_dark_holes(pin_h, max_val=42))
+        pin_d = border_flood_alpha(tp_rgb.crop((tw // 2, th // 2, tw, th)), is_dark_bg, feather=0.5)
+        self.pin_d = trim_alpha(remove_interior_dark_holes(pin_d, max_val=42))
+
+        # Torn paper strips (white background)
+        torn_rgb = Image.open(raw_dir / "torn_paper.jpg").convert("RGB")
+        rw, rh = torn_rgb.size
+        self.torn_lime = trim_alpha(border_flood_alpha(torn_rgb.crop((0, 0, rw, rh // 2)), is_white_bg, feather=0.5))
+        self.torn_red = trim_alpha(border_flood_alpha(torn_rgb.crop((0, rh // 2, rw, rh)), is_white_bg, feather=0.5))
+
+    def backdrop(self, w: int, h: int, seed: int = 0) -> Image.Image:
+        """Crop/cover dark photocopy texture with slight offset variation per section."""
+        sw, sh = w * SCALE, h * SCALE
+        bw, bh = self.bg_dark.size
+        ratio = max(sw / bw, sh / bh)
+        resized = self.bg_dark.resize((int(bw * ratio) + 60, int(bh * ratio) + 60), Image.Resampling.LANCZOS)
+        rng = random.Random(seed)
+        ox = rng.randint(0, max(0, resized.width - sw))
+        oy = rng.randint(0, max(0, resized.height - sh))
+        crop = resized.crop((ox, oy, ox + sw, oy + sh)).convert("RGBA")
+        # Subtle editorial halftone dot speckles along outer margins
+        overlay = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
+        d = ImageDraw.Draw(overlay)
+        for _ in range(90):
+            px = rng.randint(0, sw - 1)
+            py = rng.randint(0, sh - 1)
+            r = rng.randint(1, 2)
+            a = rng.randint(14, 42)
+            d.ellipse((px, py, px + r, py + r), fill=(239, 233, 220, a))
+        return Image.alpha_composite(crop, overlay)
+
+    def paper_patch(self, w: int, h: int, seed: int = 1) -> Image.Image:
+        """Crop aged cream newsprint paper to exact pixel dimensions."""
+        pw, ph = self.paper_cream.size
+        ratio = max(w / pw, h / ph) * 1.15
+        resized = self.paper_cream.resize((int(pw * ratio), int(ph * ratio)), Image.Resampling.LANCZOS)
+        rng = random.Random(seed)
+        ox = rng.randint(0, max(0, resized.width - w))
+        oy = rng.randint(0, max(0, resized.height - h))
+        return resized.crop((ox, oy, ox + w, oy + h)).convert("RGBA")
+
+
+# ---------------------------------------------------------------------------
+# Collage Placement & Drawing Primitives
+# ---------------------------------------------------------------------------
+
+def paste_sprite(
+    canvas: Image.Image,
+    sprite: Image.Image,
+    cx: float,
+    cy: float,
+    width: int | None = None,
+    height: int | None = None,
+    angle: float = 0.0,
+    opacity: float = 1.0,
+    shadow: tuple[int, int, int, int] | None = None,
+) -> None:
+    """Paste sprite centered at (cx, cy) in 1x logical coordinates."""
+    s = sprite.copy()
+    if width is not None and height is None:
+        tw = width * SCALE
+        th = max(1, int(s.height * (tw / s.width)))
+        s = s.resize((tw, th), Image.Resampling.LANCZOS)
+    elif height is not None and width is None:
+        th = height * SCALE
+        tw = max(1, int(s.width * (th / s.height)))
+        s = s.resize((tw, th), Image.Resampling.LANCZOS)
+    elif width is not None and height is not None:
+        s = s.resize((width * SCALE, height * SCALE), Image.Resampling.LANCZOS)
+
+    if angle != 0:
+        s = s.rotate(angle, expand=True, resample=Image.Resampling.BICUBIC)
+
+    if opacity < 1.0:
+        r, g, b, a = s.split()
+        a = a.point(lambda v: int(v * opacity))
+        s = Image.merge("RGBA", (r, g, b, a))
+
+    px = int(cx * SCALE - s.width / 2)
+    py = int(cy * SCALE - s.height / 2)
+
+    if shadow is not None:
+        dx, dy, blur, alpha = shadow
+        sil = Image.new("RGBA", s.size, (0, 0, 0, 0))
+        sil_a = s.split()[3].point(lambda v: int(v * (alpha / 255.0)))
+        sil.putalpha(sil_a)
+        if blur > 0:
+            sil = sil.filter(ImageFilter.GaussianBlur(radius=blur * SCALE))
+        canvas.alpha_composite(sil, dest=(px + dx * SCALE, py + dy * SCALE))
+
+    canvas.alpha_composite(s, dest=(px, py))
+
+
+def draw_mac_window(
+    canvas: Image.Image,
+    kit: CollageKit,
+    box: tuple[int, int, int, int],
+    title: str,
+    with_scrollbar: bool = False,
+    thumb_frac: float = 0.16,
+    seed: int = 7,
+) -> tuple[int, int, int, int]:
+    """Draw a distressed System 6 Macintosh window using aged paper texture."""
+    x0, y0, x1, y1 = [v * SCALE for v in box]
+    ww, wh = x1 - x0, y1 - y0
+    d = ImageDraw.Draw(canvas)
+
+    # Hard photocopy offset shadow
+    so = 5 * SCALE
+    d.rectangle((x0 + so, y0 + so, x1 + so, y1 + so), fill=(8, 8, 8, 255))
+
+    # Aged cream paper body
+    paper = kit.paper_patch(ww, wh, seed=seed)
+    # Keep faint Xerox scratch lines ultra-subtle and near outer margins so text stays crisp
+    pd = ImageDraw.Draw(paper)
+    rng = random.Random(seed + 100)
+    for _ in range(3):
+        lx = rng.choice([rng.randint(18, 90), rng.randint(ww - 110, max(ww - 30, 120))])
+        ly = rng.randint(58, max(70, wh - 24))
+        pd.line((lx, ly, lx + rng.randint(12, 34), ly + rng.randint(-6, 6)), fill=(160, 152, 138, 22), width=1)
+    canvas.alpha_composite(paper, dest=(x0, y0))
+
+    # Outer frame border
+    bw = 2 * SCALE
+    d.rectangle((x0, y0, x1, y1), outline=hex_rgba("#111111"), width=bw)
+
+    # Classic System 6 title bar stripes
+    tb_h = 22 * SCALE
+    tb_y1 = y0 + tb_h
+    for sy in range(y0 + 4 * SCALE, tb_y1 - 2 * SCALE, 3 * SCALE):
+        d.line((x0 + 4 * SCALE, sy, x1 - 4 * SCALE, sy), fill=hex_rgba("#1A1A1A"), width=SCALE)
+    d.line((x0, tb_y1, x1, tb_y1), fill=hex_rgba("#111111"), width=bw)
+
+    # Title knockout plate + text
+    tf = font_mono_bold(12)
+    bbox = d.textbbox((0, 0), title, font=tf)
+    tw = bbox[2] - bbox[0]
+    cx = (x0 + x1) // 2
+    pad_x = 10 * SCALE
+    d.rectangle((cx - tw // 2 - pad_x, y0 + 2 * SCALE, cx + tw // 2 + pad_x, tb_y1 - 2 * SCALE), fill=hex_rgba("#EFE9DC"))
+    d.text((cx, y0 + tb_h // 2 + 1), title, font=tf, fill=hex_rgba("#111111"), anchor="mm")
+
+    # Close box (left) & zoom box (right)
+    cb = 12 * SCALE
+    cy = y0 + (tb_h - cb) // 2
+    d.rectangle((x0 + 10 * SCALE, cy, x0 + 10 * SCALE + cb, cy + cb), fill=hex_rgba("#EFE9DC"), outline=hex_rgba("#111111"), width=bw)
+    zx = x1 - 10 * SCALE - cb
+    d.rectangle((zx, cy, zx + cb, cy + cb), fill=hex_rgba("#EFE9DC"), outline=hex_rgba("#111111"), width=bw)
+    d.rectangle((zx + 3 * SCALE, cy + 3 * SCALE, zx + cb - 3 * SCALE, cy + cb - 3 * SCALE), outline=hex_rgba("#111111"), width=SCALE)
+
+    content_x1 = x1 - bw
+    if with_scrollbar:
+        sb_w = 18 * SCALE
+        sx0 = x1 - sb_w
+        # Dithered checkerboard scrollbar track
+        track = Image.new("RGBA", (sb_w - bw, y1 - tb_y1 - bw), (235, 229, 214, 255))
+        tarr = np.asarray(track).copy()
+        yy, xx = np.indices((tarr.shape[0], tarr.shape[1]))
+        dots = ((xx // SCALE + yy // SCALE) % 2) == 0
+        tarr[dots] = [132, 126, 114, 255]
+        canvas.alpha_composite(Image.fromarray(tarr, mode="RGBA"), dest=(sx0, tb_y1 + bw))
+        d.line((sx0, tb_y1, sx0, y1), fill=hex_rgba("#111111"), width=bw)
+
+        # Up & down arrows
+        ah = 17 * SCALE
+        d.rectangle((sx0, tb_y1, x1, tb_y1 + ah), fill=hex_rgba("#EFE9DC"), outline=hex_rgba("#111111"), width=bw)
+        amx = (sx0 + x1) // 2
+        d.polygon([(amx, tb_y1 + 4 * SCALE), (amx - 5 * SCALE, tb_y1 + 12 * SCALE), (amx + 5 * SCALE, tb_y1 + 12 * SCALE)], fill=hex_rgba("#111111"))
+
+        d.rectangle((sx0, y1 - ah, x1, y1), fill=hex_rgba("#EFE9DC"), outline=hex_rgba("#111111"), width=bw)
+        d.polygon([(amx, y1 - 4 * SCALE), (amx - 5 * SCALE, y1 - 12 * SCALE), (amx + 5 * SCALE, y1 - 12 * SCALE)], fill=hex_rgba("#111111"))
+
+        # Scrollbar thumb
+        thumb_h = 34 * SCALE
+        avail = (y1 - ah) - (tb_y1 + ah) - thumb_h
+        ty = tb_y1 + ah + int(max(0, avail) * thumb_frac)
+        d.rectangle((sx0, ty, x1, ty + thumb_h), fill=hex_rgba("#EFE9DC"), outline=hex_rgba("#111111"), width=bw)
+        content_x1 = sx0
+
+    return (x0 + bw, tb_y1 + bw, content_x1, y1 - bw)
+
+
+def draw_star(draw: ImageDraw.ImageDraw, cx: float, cy: float, r: float, filled: bool = False, width: int = 2, color: str = "#111111") -> None:
+    """Draw a hand-inked 5-point or 4-point zine star."""
+    pts = []
+    for i in range(10):
+        ang = math.radians(-90 + i * 36)
+        rad = r * SCALE if i % 2 == 0 else r * 0.42 * SCALE
+        pts.append((cx * SCALE + math.cos(ang) * rad, cy * SCALE + math.sin(ang) * rad))
+    if filled:
+        draw.polygon(pts, fill=hex_rgba(color))
+    else:
+        draw.polygon(pts, outline=hex_rgba(color), width=width * SCALE)
+
+
+def draw_sparkle(draw: ImageDraw.ImageDraw, cx: float, cy: float, r: float, color: str = "#111111") -> None:
+    s = r * SCALE
+    c = s * 0.24
+    x, y = cx * SCALE, cy * SCALE
+    draw.polygon([
+        (x, y - s), (x + c, y - c),
+        (x + s, y), (x + c, y + c),
+        (x, y + s), (x - c, y + c),
+        (x - s, y), (x - c, y - c),
+    ], fill=hex_rgba(color))
+
+
+def draw_scribble_arrow(draw: ImageDraw.ImageDraw, p0: tuple[float, float], p1: tuple[float, float], color: str = "#111111") -> None:
+    x0, y0 = p0[0] * SCALE, p0[1] * SCALE
+    x1, y1 = p1[0] * SCALE, p1[1] * SCALE
+    draw.line((x0, y0, x1, y1), fill=hex_rgba(color), width=2 * SCALE)
+    ang = math.atan2(y1 - y0, x1 - x0)
+    hl = 9 * SCALE
+    for da in (2.6, -2.6):
+        draw.line((x1, y1, x1 + math.cos(ang + da) * hl, y1 + math.sin(ang + da) * hl), fill=hex_rgba(color), width=2 * SCALE)
+
+
+def draw_sharpie_squiggle(draw: ImageDraw.ImageDraw, x: float, y: float, w: float, amp: float = 5, loops: int = 7, color: str = "#111111") -> None:
+    pts = []
+    steps = loops * 2
+    for i in range(steps + 1):
+        px = (x + (w * i / steps)) * SCALE
+        py = (y + (amp if i % 2 == 1 else -amp) * (0.7 + 0.3 * math.sin(i))) * SCALE
+        pts.append((px, py))
+    draw.line(pts, fill=hex_rgba(color), width=int(2.2 * SCALE), joint="curve")
+
+
+def draw_category_icon(draw: ImageDraw.ImageDraw, kind: str, x: float, y: float) -> None:
+    """Mini System 6 folder + glyph matching the editorial reference."""
+    sx, sy = x * SCALE, y * SCALE
+    # Folder silhouette
+    tab_pts = [
+        (sx, sy + 4 * SCALE),
+        (sx, sy),
+        (sx + 12 * SCALE, sy),
+        (sx + 15 * SCALE, sy + 4 * SCALE),
+        (sx + 30 * SCALE, sy + 4 * SCALE),
+        (sx + 30 * SCALE, sy + 24 * SCALE),
+        (sx, sy + 24 * SCALE),
+    ]
+    draw.polygon(tab_pts, fill=hex_rgba("#F4EFE4"), outline=hex_rgba("#111111"), width=int(1.8 * SCALE))
+    cx, cy = sx + 15 * SCALE, sy + 14 * SCALE
+    ink = hex_rgba("#111111")
+    lw = max(2, int(1.6 * SCALE))
+    if kind == "code":
+        draw.line((cx - 5 * SCALE, cy - 3 * SCALE, cx - 8 * SCALE, cy, cx - 5 * SCALE, cy + 3 * SCALE), fill=ink, width=lw)
+        draw.line((cx + 5 * SCALE, cy - 3 * SCALE, cx + 8 * SCALE, cy, cx + 5 * SCALE, cy + 3 * SCALE), fill=ink, width=lw)
+        draw.line((cx + 2 * SCALE, cy - 4 * SCALE, cx - 2 * SCALE, cy + 4 * SCALE), fill=ink, width=lw)
+    elif kind == "window":
+        draw.rectangle((cx - 7 * SCALE, cy - 5 * SCALE, cx + 7 * SCALE, cy + 5 * SCALE), outline=ink, width=lw)
+        draw.line((cx - 7 * SCALE, cy - 2 * SCALE, cx + 7 * SCALE, cy - 2 * SCALE), fill=ink, width=lw)
+    elif kind == "gear":
+        draw.ellipse((cx - 5 * SCALE, cy - 5 * SCALE, cx + 5 * SCALE, cy + 5 * SCALE), outline=ink, width=lw)
+        draw.ellipse((cx - 2 * SCALE, cy - 2 * SCALE, cx + 2 * SCALE, cy + 2 * SCALE), fill=ink)
+    elif kind == "db":
+        draw.ellipse((cx - 6 * SCALE, cy - 5 * SCALE, cx + 6 * SCALE, cy - 1 * SCALE), outline=ink, width=lw)
+        draw.line((cx - 6 * SCALE, cy - 3 * SCALE, cx - 6 * SCALE, cy + 4 * SCALE), fill=ink, width=lw)
+        draw.line((cx + 6 * SCALE, cy - 3 * SCALE, cx + 6 * SCALE, cy + 4 * SCALE), fill=ink, width=lw)
+        draw.arc((cx - 6 * SCALE, cy + 1 * SCALE, cx + 6 * SCALE, cy + 6 * SCALE), 0, 180, fill=ink, width=lw)
+    else:  # bot
+        draw.rounded_rectangle((cx - 6 * SCALE, cy - 4 * SCALE, cx + 6 * SCALE, cy + 5 * SCALE), radius=2 * SCALE, outline=ink, width=lw)
+        draw.ellipse((cx - 3 * SCALE, cy - 1 * SCALE, cx - 1 * SCALE, cy + 1 * SCALE), fill=ink)
+        draw.ellipse((cx + 1 * SCALE, cy - 1 * SCALE, cx + 3 * SCALE, cy + 1 * SCALE), fill=ink)
+        draw.line((cx, cy - 7 * SCALE, cx, cy - 4 * SCALE), fill=ink, width=lw)
+
+
+def draw_icon_label_pill(draw: ImageDraw.ImageDraw, cx: float, cy: float, label: str) -> None:
+    tf = font_mono_bold(10)
+    bb = draw.textbbox((0, 0), label, font=tf)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    pad_x, pad_y = 6 * SCALE, 3 * SCALE
+    x0 = cx * SCALE - tw // 2 - pad_x
+    y0 = cy * SCALE - th // 2 - pad_y
+    x1 = cx * SCALE + tw // 2 + pad_x
+    y1 = cy * SCALE + th // 2 + pad_y
+    draw.rectangle((x0 + 2 * SCALE, y0 + 2 * SCALE, x1 + 2 * SCALE, y1 + 2 * SCALE), fill=hex_rgba("#0B0B0B"))
+    draw.rectangle((x0, y0, x1, y1), fill=hex_rgba("#EFE9DC"), outline=hex_rgba("#111111"), width=int(1.2 * SCALE))
+    draw.text((cx * SCALE, cy * SCALE), label, font=tf, fill=hex_rgba("#111111"), anchor="mm")
+
+
+# ---------------------------------------------------------------------------
+# Section Builders (Raster + Animated Hero GIF)
+# ---------------------------------------------------------------------------
+
+def build_header_gif(profile: dict, kit: CollageKit, out_path: Path) -> None:
+    W, H = 900, 360
+    ident = profile["identity"]
+    pal = profile["palette"]
+
+    # Base static canvas (dark photocopy bg + torn paper peeks + Finder bar + window shell)
+    base = kit.backdrop(W, H, seed=11)
+    d = ImageDraw.Draw(base)
+
+    # Top Finder menu bar
+    bar_h = 28
+    bar_paper = kit.paper_patch(W * SCALE, bar_h * SCALE, seed=21)
+    base.alpha_composite(bar_paper, dest=(0, 0))
+    d.line((0, bar_h * SCALE, W * SCALE, bar_h * SCALE), fill=hex_rgba("#111111"), width=2 * SCALE)
+
+    # Minimal retro apple mark
+    ax, ay = 18 * SCALE, 8 * SCALE
+    d.ellipse((ax, ay + 3 * SCALE, ax + 9 * SCALE, ay + 12 * SCALE), fill=hex_rgba("#111111"))
+    d.ellipse((ax + 5 * SCALE, ay + 3 * SCALE, ax + 14 * SCALE, ay + 12 * SCALE), fill=hex_rgba("#111111"))
+    d.line((ax + 7 * SCALE, ay + 4 * SCALE, ax + 10 * SCALE, ay - 1 * SCALE), fill=hex_rgba("#111111"), width=2 * SCALE)
+
+    mf = font_mono_bold(13)
+    menu_x = 46
+    for item in ("File", "Edit", "View", "Special"):
+        d.text((menu_x * SCALE, (bar_h // 2 + 1) * SCALE), item, font=mf, fill=hex_rgba("#111111"), anchor="lm")
+        menu_x += len(item) * 9 + 24
+
+    # Sharpie scribble accent in menu bar (echoing attached reference!)
+    draw_sharpie_squiggle(d, 690, 14, 72, amp=6, loops=6, color="#141414")
+    # Finder text & clock-like glyph on right
+    d.ellipse((806 * SCALE, 7 * SCALE, 820 * SCALE, 21 * SCALE), outline=hex_rgba("#111111"), width=int(1.6 * SCALE))
+    d.line((813 * SCALE, 14 * SCALE, 813 * SCALE, 10 * SCALE), fill=hex_rgba("#111111"), width=int(1.4 * SCALE))
+    d.line((813 * SCALE, 14 * SCALE, 817 * SCALE, 15 * SCALE), fill=hex_rgba("#111111"), width=int(1.4 * SCALE))
+    d.text((882 * SCALE, (bar_h // 2 + 1) * SCALE), "Finder", font=mf, fill=hex_rgba("#111111"), anchor="rm")
+
+    # Masking tape strip on top Finder menu bar
+    paste_sprite(base, kit.tape_a, 455, 22, width=116, angle=-2.5, opacity=0.9, shadow=(1, 2, 2, 90))
+
+    # Torn acid-lime & crimson strips peeking BEHIND the hero window
+    paste_sprite(base, kit.torn_lime, 245, 76, width=250, angle=-2.2, shadow=(2, 3, 2, 130))
+    paste_sprite(base, kit.torn_red, 675, 294, width=220, angle=-1.8, shadow=(2, 3, 2, 130))
+    paste_sprite(base, kit.torn_lime, 690, 82, width=170, angle=3.0, shadow=(2, 3, 2, 110))
+
+    # Side desktop icons (HD top-right, Projects bottom-left) — Trash is animated per frame
+    paste_sprite(base, kit.icon_hd, 834, 86, width=56, shadow=(2, 3, 2, 150))
+    draw_icon_label_pill(d, 834, 124, "Macintosh HD")
+
+    paste_sprite(base, kit.icon_folder, 58, 294, width=52, shadow=(2, 3, 2, 150))
+    draw_icon_label_pill(d, 58, 330, "Projects")
+
+    # Small side collage accents on charcoal backdrop
+    paste_sprite(base, kit.pin_d, 36, 178, width=50, angle=-16, shadow=(2, 3, 2, 160))
+    paste_sprite(base, kit.pin_d, 862, 162, width=44, angle=58, shadow=(2, 3, 2, 160))
+
+    # Main System 6 "Welcome to Macintosh" window
+    win_box = (112, 54, 760, 304)
+    draw_mac_window(base, kit, win_box, "Welcome to Macintosh", with_scrollbar=False, seed=3)
+
+    # Masking tape holding window corners
+    paste_sprite(base, kit.tape_a, 136, 62, width=102, angle=-32, opacity=0.92, shadow=(1, 2, 2, 100))
+    paste_sprite(base, kit.tape_b, 738, 292, width=96, angle=-28, opacity=0.92, shadow=(1, 2, 2, 100))
+
+    # Hero text & hand-drawn ink details (static parts)
+    d = ImageDraw.Draw(base)
+    tx = 286
+
+    # Highlight wash behind "Sriram" (echoing reference image!)
+    greet_font = font_display(40)
+    greeting = ident["greeting"]
+    parts = greeting.split(" ")
+    name_token = parts[-1]
+    prefix = " ".join(parts[:-1]) + " "
+    p_bb = d.textbbox((0, 0), prefix, font=greet_font)
+    n_bb = d.textbbox((0, 0), name_token, font=greet_font)
+    pw = p_bb[2] - p_bb[0]
+    nw = n_bb[2] - n_bb[0]
+    # Soft acid-lime marker highlight behind name
+    hx0 = tx * SCALE + pw - 4 * SCALE
+    hx1 = hx0 + nw + 12 * SCALE
+    d.polygon([
+        (hx0, 103 * SCALE), (hx1 + 4 * SCALE, 100 * SCALE),
+        (hx1, 140 * SCALE), (hx0 - 4 * SCALE, 142 * SCALE),
+    ], fill=hex_rgba(pal["accent_lime"], 180))
+    d.text((tx * SCALE, 92 * SCALE), greeting, font=greet_font, fill=hex_rgba("#111111"), anchor="lt")
+
+    # Role line
+    d.text((tx * SCALE, 146 * SCALE), ident["role"], font=font_mono(15), fill=hex_rgba("#2B2823"), anchor="lt")
+
+    # Dashed divider line
+    for dx in range(tx, 728, 8):
+        d.line((dx * SCALE, 174 * SCALE, (dx + 4) * SCALE, 174 * SCALE), fill=hex_rgba("#222222"), width=int(1.6 * SCALE))
+
+    # Scribble arrow + sharpie lines + hollow star (placed clear of typed tagline)
+    draw_scribble_arrow(d, (648, 86), (690, 114), color="#111111")
+    draw_sharpie_squiggle(d, 618, 152, 82, amp=3.0, loops=4, color="#141414")
+    draw_star(d, 152, 278, 10, filled=False, width=2, color="#111111")
+
+    # Prompt chevron
+    d.text((tx * SCALE, 198 * SCALE), ">", font=font_mono_bold(15), fill=hex_rgba("#111111"), anchor="lt")
+
+    # Bottom metadata tape bar
+    meta_text = f"{ident['meta_left']}  |  {ident['meta_center']}  |  {ident['meta_right']}"
+    mf_meta = font_mono(11.5)
+    d.rectangle((tx * SCALE - 4 * SCALE, 250 * SCALE, 728 * SCALE, 276 * SCALE), fill=hex_rgba("#E4DCCB", 230))
+    d.line((tx * SCALE - 4 * SCALE, 250 * SCALE, 728 * SCALE, 250 * SCALE), fill=hex_rgba("#111111"), width=SCALE)
+    d.text(((tx + 728) * SCALE // 2, 263 * SCALE), meta_text, font=mf_meta, fill=hex_rgba("#1F1D1A"), anchor="mm")
+
+    # Build animated GIF frames:
+    # Typing tagline reveal + blinking cursor + blinking Happy Mac + twinkling sparkle + Trash wiggle
+    tagline = ident["tagline"]
+    tag_font = font_typewriter(13.5)
+
+    # Keyframes: (chars_shown, cursor_on, mac_blink, sparkle_big, trash_angle, dur_ms)
+    keyframes: list[tuple[int, bool, bool, bool, float, int]] = []
+    step = 3
+    for n in range(0, len(tagline) + 1, step):
+        keyframes.append((n, (n // step) % 2 == 0, False, (n // 6) % 2 == 0, 0.0, 95))
+    if keyframes[-1][0] != len(tagline):
+        keyframes.append((len(tagline), True, False, True, 0.0, 100))
+
+    # Hold with blinking Mac, cursor blink, and Trash wiggle!
+    L = len(tagline)
+    keyframes.extend([
+        (L, True,  False, True,   0.0, 620),
+        (L, False, True,  False,  0.0, 150),  # blink!
+        (L, False, False, True,   0.0, 480),
+        (L, True,  False, False, -5.0, 120),  # trash wiggle
+        (L, True,  False, True,   5.0, 120),
+        (L, True,  False, True,  -3.5, 120),
+        (L, True,  False, False,  0.0, 520),
+        (L, False, False, True,   0.0, 560),
+        (L, True,  True,  True,   0.0, 150),  # blink!
+        (L, True,  False, False,  0.0, 650),
+    ])
+
+    frames: list[Image.Image] = []
+    durations: list[int] = []
+    for n_chars, cursor_on, blink, sparkle_big, trash_ang, dur in keyframes:
+        fr = base.copy()
+        fd = ImageDraw.Draw(fr)
+
+        # Happy Mac (open or blinked)
+        mac_sprite = kit.mac_blink if blink else kit.mac_open
+        paste_sprite(fr, mac_sprite, 196, 174, width=116, shadow=(2, 3, 2, 70))
+
+        # Trash can (slightly rotated during wiggle)
+        paste_sprite(fr, kit.icon_trash, 834, 266, width=48, angle=trash_ang, shadow=(2, 3, 2, 150))
+        draw_icon_label_pill(fd, 834, 309, "Trash")
+
+        # Twinkling sparkle stars (clear of typed tagline!)
+        draw_sparkle(fd, 708, 120, 11 if sparkle_big else 6, color="#111111")
+        draw_sparkle(fd, 728, 148, 7 if not sparkle_big else 4, color="#D93030")
+
+        # Typewriter tagline + blinking cursor
+        shown = tagline[:n_chars]
+        tx_text = tx + 18
+        fd.text((tx_text * SCALE, 199 * SCALE), shown, font=tag_font, fill=hex_rgba("#111111"), anchor="lt")
+        if cursor_on:
+            bb = fd.textbbox((0, 0), shown, font=tag_font)
+            cw = bb[2] - bb[0]
+            cx0 = tx_text * SCALE + cw + 3 * SCALE
+            fd.rectangle((cx0, 199 * SCALE, cx0 + 8 * SCALE, 214 * SCALE), fill=hex_rgba("#111111"))
+
+        small = fr.convert("RGB").resize((W, H), Image.Resampling.LANCZOS)
+        frames.append(small)
+        durations.append(dur)
+
+    # Quantize to a tight shared 64-color palette & let Pillow delta-encode changed regions (disposal=1)
+    palette_master = frames[-1].quantize(colors=64, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    q_frames = [f.quantize(palette=palette_master, dither=Image.Dither.NONE) for f in frames]
+
+    q_frames[0].save(
+        out_path,
+        save_all=True,
+        append_images=q_frames[1:],
+        duration=durations,
+        loop=0,
+        optimize=True,
+        disposal=1,
+    )
+
+
+def build_about_png(profile: dict, kit: CollageKit, out_path: Path) -> None:
+    W, H = 900, 240
+    about = profile["about"]
+    pal = profile["palette"]
+
+    canvas = kit.backdrop(W, H, seed=29)
+
+    # Torn strips peeking behind left, bottom-left, bottom-right
+    paste_sprite(canvas, kit.torn_red, 22, 134, width=106, angle=-88, shadow=(2, 3, 2, 140))
+    paste_sprite(canvas, kit.torn_lime, 165, 216, width=280, angle=-2.0, shadow=(2, 3, 2, 140))
+    paste_sprite(canvas, kit.torn_red, 706, 214, width=290, angle=2.8, shadow=(2, 3, 2, 140))
+    paste_sprite(canvas, kit.torn_lime, 825, 42, width=140, angle=10, shadow=(2, 3, 2, 120))
+
+    # System 6 window
+    win_box = (24, 24, 876, 214)
+    draw_mac_window(canvas, kit, win_box, about["window_title"], with_scrollbar=True, thumb_frac=0.14, seed=9)
+
+    # Masking tape & safety pin
+    paste_sprite(canvas, kit.tape_b, 86, 24, width=108, angle=-4.0, opacity=0.92, shadow=(1, 2, 2, 100))
+    paste_sprite(canvas, kit.tape_a, 826, 212, width=90, angle=4.0, opacity=0.9, shadow=(1, 2, 2, 100))
+    paste_sprite(canvas, kit.pin_d, 858, 48, width=48, angle=16, shadow=(2, 3, 2, 130))
+
+    d = ImageDraw.Draw(canvas)
+    x = 56
+
+    # Headline with acid-lime highlighter stroke behind the last words
+    hf = font_display(22)
+    headline = about["headline"]
+    hl_words = headline.split(" ")
+    lead = " ".join(hl_words[:-2]) + " "
+    tail = " ".join(hl_words[-2:])
+    l_bb = d.textbbox((0, 0), lead, font=hf)
+    t_bb = d.textbbox((0, 0), tail, font=hf)
+    lx = x * SCALE + (l_bb[2] - l_bb[0])
+    d.polygon([
+        (lx - 2 * SCALE, 85 * SCALE),
+        (lx + (t_bb[2] - t_bb[0]) + 6 * SCALE, 83 * SCALE),
+        (lx + (t_bb[2] - t_bb[0]) + 4 * SCALE, 95 * SCALE),
+        (lx - 4 * SCALE, 96 * SCALE),
+    ], fill=hex_rgba(pal["accent_lime"], 220))
+    d.text((x * SCALE, 66 * SCALE), headline, font=hf, fill=hex_rgba("#111111"), anchor="lt")
+
+    # Line 1 + body lines (crisp dark CascadiaMono for desktop + mobile readability)
+    d.text((x * SCALE, 110 * SCALE), about["line1"], font=font_mono_bold(13.5), fill=hex_rgba("#141414"), anchor="lt")
+    yy = 144
+    for ln in about["lines"]:
+        d.text((x * SCALE, yy * SCALE), ln, font=font_mono(13.5), fill=hex_rgba("#1D1B18"), anchor="lt")
+        yy += 24
+
+    # Hand-drawn stars on right margin (matching reference image!)
+    draw_star(d, 796, 114, 18, filled=False, width=2, color="#111111")
+    draw_star(d, 824, 138, 7, filled=True, color="#111111")
+    draw_sparkle(d, 768, 94, 6, color="#D93030")
+
+    canvas.convert("RGB").resize((W, H), Image.Resampling.LANCZOS).save(out_path, format="PNG", optimize=True)
+
+
+def build_tools_png(profile: dict, kit: CollageKit, out_path: Path) -> None:
+    W, H = 900, 420
+    tools = profile["tools"]
+    cats = tools["categories"]
+    total_items = sum(len(c["items"]) for c in cats)
+
+    canvas = kit.backdrop(W, H, seed=47)
+
+    # Subtle torn accents peeking top & bottom
+    paste_sprite(canvas, kit.torn_lime, 190, 22, width=240, angle=-1.8, shadow=(2, 3, 2, 130))
+    paste_sprite(canvas, kit.torn_red, 740, 398, width=220, angle=2.0, shadow=(2, 3, 2, 130))
+
+    win_box = (24, 24, 876, 396)
+    title = f"{tools['window_title']}  -  {total_items} items"
+    content_box = draw_mac_window(canvas, kit, win_box, title, with_scrollbar=True, thumb_frac=0.22, seed=19)
+
+    # Tape & safety pins
+    paste_sprite(canvas, kit.tape_a, 96, 22, width=102, angle=-3.0, opacity=0.92, shadow=(1, 2, 2, 100))
+    paste_sprite(canvas, kit.tape_b, 872, 246, width=74, angle=88, opacity=0.88, shadow=(1, 2, 2, 100))
+    paste_sprite(canvas, kit.pin_d, 842, 68, width=52, angle=20, shadow=(2, 3, 2, 125))
+    paste_sprite(canvas, kit.pin_d, 48, 378, width=48, angle=-18, shadow=(2, 3, 2, 125))
+
+    d = ImageDraw.Draw(canvas)
+    cat_font = font_mono_bold(13)
+    pill_font = font_mono_bold(11.5)
+    max_pill_x = content_box[2] - 18 * SCALE
+
+    row_top = 86
+    row_step = 62
+    rng = random.Random(2026)
+
+    for ri, cat in enumerate(cats):
+        ry = row_top + ri * row_step
+        # Subtle notebook horizontal rule line
+        if ri < len(cats) - 1:
+            d.line((48 * SCALE, (ry + 40) * SCALE, max_pill_x, (ry + 40) * SCALE), fill=hex_rgba("#BEB5A3", 170), width=SCALE)
+
+        # Folder + category label
+        draw_category_icon(d, cat["icon"], 46, ry + 2)
+        d.text((88 * SCALE, (ry + 15) * SCALE), cat["label"], font=cat_font, fill=hex_rgba("#111111"), anchor="lm")
+
+        # Tactile zine pills (alternating dark charcoal & cream paper)
+        px = 212 * SCALE
+        pill_h = 30 * SCALE
+        py0 = (ry + 0) * SCALE
+        for ci, item in enumerate(cat["items"]):
+            bb = d.textbbox((0, 0), item, font=pill_font)
+            tw = bb[2] - bb[0]
+            pw = max(46 * SCALE, tw + 22 * SCALE)
+            if px + pw > max_pill_x:
+                raise RuntimeError(f"Tool pill '{item}' in row '{cat['label']}' overflows window bounds!")
+
+            is_dark = ((ri + ci) % 3 == 1) or ((ri == 0) and ci == 0)
+            if rng.random() < 0.14:
+                is_dark = not is_dark
+            bg_col = "#181818" if is_dark else "#F4EFE4"
+            fg_col = "#EFE9DC" if is_dark else "#111111"
+
+            # Hard 2px drop shadow
+            d.rounded_rectangle((px + 2 * SCALE, py0 + 2 * SCALE, px + pw + 2 * SCALE, py0 + pill_h + 2 * SCALE), radius=8 * SCALE, fill=hex_rgba("#111111"))
+            d.rounded_rectangle((px, py0, px + pw, py0 + pill_h), radius=8 * SCALE, fill=hex_rgba(bg_col), outline=hex_rgba("#111111"), width=int(1.8 * SCALE))
+            d.text((px + pw // 2, py0 + pill_h // 2 + 1), item, font=pill_font, fill=hex_rgba(fg_col), anchor="mm")
+            px += pw + 10 * SCALE
+
+    canvas.convert("RGB").resize((W, H), Image.Resampling.LANCZOS).save(out_path, format="PNG", optimize=True)
+
+
+def build_upto_png(profile: dict, kit: CollageKit, out_path: Path) -> None:
+    W, H = 900, 258
+    upto = profile["upto"]
+
+    canvas = kit.backdrop(W, H, seed=73)
+    paste_sprite(canvas, kit.torn_red, 140, 232, width=250, angle=2.2, shadow=(2, 3, 2, 130))
+    paste_sprite(canvas, kit.torn_lime, 760, 28, width=210, angle=-2.6, shadow=(2, 3, 2, 130))
+
+    win_box = (24, 24, 876, 232)
+    draw_mac_window(canvas, kit, win_box, upto["window_title"], with_scrollbar=True, thumb_frac=0.58, seed=31)
+
+    paste_sprite(canvas, kit.tape_a, 78, 22, width=96, angle=-5, opacity=0.9, shadow=(1, 2, 2, 100))
+    paste_sprite(canvas, kit.tape_b, 818, 228, width=92, angle=4, opacity=0.9, shadow=(1, 2, 2, 100))
+    paste_sprite(canvas, kit.pin_d, 850, 56, width=48, angle=28, shadow=(2, 3, 2, 125))
+
+    # Punk smiley mascot on left (mirrors manasvinaik's upto.svg!)
+    paste_sprite(canvas, kit.mascot, 118, 140, width=116, shadow=(2, 3, 2, 70))
+
+    d = ImageDraw.Draw(canvas)
+    draw_sparkle(d, 56, 78, 7, color="#D93030")
+    draw_sparkle(d, 180, 196, 8, color="#111111")
+
+    bf = font_mono(13.5)
+    bx = 212
+    by = 76
+    for bi, lines in enumerate(upto["bullets"]):
+        marker_col = "#D93030" if bi == 1 else "#111111"
+        draw_sparkle(d, bx, by + 9, 6.5, color=marker_col)
+        for li, line in enumerate(lines):
+            d.text(((bx + 18) * SCALE, (by + li * 21) * SCALE), line, font=bf, fill=hex_rgba("#141414"), anchor="lt")
+        by += len(lines) * 21 + 14
+
+    canvas.convert("RGB").resize((W, H), Image.Resampling.LANCZOS).save(out_path, format="PNG", optimize=True)
+
+
+# ---------------------------------------------------------------------------
+# Pure Animated SVG Generators (GitHub camo-safe, strict XML escaping)
+# ---------------------------------------------------------------------------
+
+def esc(text: str) -> str:
+    return html.escape(str(text), quote=True)
+
+
+def build_ticker_svg(text: str, accent_hex: str, out_path: Path) -> None:
+    chunk = f"{text}   ✦   "
+    full = esc(chunk * 3)
+    # Approximate width at 13px monospace (~8px per char)
+    travel = max(480, int(len(chunk) * 8.1))
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="900" height="44" viewBox="0 0 900 44" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace">
+  <defs>
+    <clipPath id="tk-clip"><rect x="0" y="6" width="900" height="32"/></clipPath>
+  </defs>
+  <rect width="900" height="44" fill="#141414"/>
+  <rect x="0" y="5" width="900" height="34" fill="#0B0B0B"/>
+  <polygon points="0,5 900,5 900,8 860,6 790,9 680,6 540,9 410,6 250,9 120,6 0,8" fill="{accent_hex}"/>
+  <polygon points="0,39 900,39 900,36 820,38 710,35 580,38 430,35 280,38 140,35 0,37" fill="{accent_hex}"/>
+  <g clip-path="url(#tk-clip)">
+    <text x="0" y="27" font-size="13" font-weight="700" letter-spacing="1.4" fill="#EFE9DC">{full}
+      <animateTransform attributeName="transform" type="translate" from="0 0" to="-{travel} 0" dur="22s" repeatCount="indefinite"/>
+    </text>
+  </g>
+</svg>'''
+    out_path.write_text(svg, encoding="utf-8")
+
+
+def wrap_line(text: str, max_chars: int = 44, max_lines: int = 2) -> list[str]:
+    words = text.split()
+    lines: list[str] = []
+    cur = ""
+    for w in words:
+        cand = f"{cur} {w}".strip()
+        if len(cand) <= max_chars:
+            cur = cand
+        else:
+            if cur:
+                lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    return lines[:max_lines]
+
+
+def build_project_card_svg(project: dict, pal: dict, out_path: Path) -> None:
+    accent = pal["accent_lime"] if project.get("accent") == "lime" else pal["accent_red"]
+    accent_fg = "#111111" if project.get("accent") == "lime" else "#EFE9DC"
+    title = esc(project["title"])
+    lang = esc(project["lang"])
+    badge = esc(project["badge"])
+    stars = int(project.get("stars", 0))
+    lines = wrap_line(project["desc"], max_chars=44, max_lines=2)
+    line1 = esc(lines[0]) if lines else ""
+    line2 = esc(lines[1]) if len(lines) > 1 else ""
+    star_fg = "#E5F344" if project.get("accent") == "lime" else "#FF8585"
+    star_svg = ""
+    if stars > 0:
+        star_svg = f'''
+  <rect x="{126}" y="132" width="48" height="22" rx="5" fill="#181818" stroke="#111111" stroke-width="1.5"/>
+  <text x="150" y="147" font-size="11" font-weight="700" text-anchor="middle" fill="{star_fg}">&#x2605; {stars}</text>'''
+
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="440" height="176" viewBox="0 0 440 176" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace">
+  <defs>
+    <pattern id="pdot-{esc(project['slug'])}" width="6" height="6" patternUnits="userSpaceOnUse">
+      <rect width="6" height="6" fill="#141414"/>
+      <rect width="1" height="1" fill="#2E2C28"/>
+    </pattern>
+    <pattern id="pstr-{esc(project['slug'])}" width="4" height="3" patternUnits="userSpaceOnUse">
+      <rect width="4" height="3" fill="#EFE9DC"/>
+      <rect width="4" height="1" fill="#1A1A1A"/>
+    </pattern>
+  </defs>
+  <rect width="440" height="176" fill="url(#pdot-{esc(project['slug'])})"/>
+  <!-- Torn accent strip peeking bottom-left -->
+  <polygon points="8,154 20,148 38,153 66,149 98,154 140,148 190,152 190,170 156,166 112,171 64,167 16,170" fill="{accent}"/>
+  <!-- Hard shadow -->
+  <rect x="16" y="16" width="414" height="148" fill="#090909"/>
+  <!-- Aged cream window -->
+  <rect x="11" y="11" width="414" height="148" fill="#EFE9DC" stroke="#111111" stroke-width="2.2"/>
+  <!-- Striped title bar -->
+  <rect x="13" y="13" width="410" height="20" fill="url(#pstr-{esc(project['slug'])})"/>
+  <line x1="11" y1="33" x2="425" y2="33" stroke="#111111" stroke-width="2"/>
+  <rect x="136" y="13" width="164" height="20" fill="#EFE9DC"/>
+  <text x="218" y="27" font-size="11.5" font-weight="700" text-anchor="middle" fill="#111111">{title}</text>
+  <!-- Close & zoom boxes -->
+  <rect x="19" y="17" width="11" height="11" fill="#EFE9DC" stroke="#111111" stroke-width="1.8"/>
+  <rect x="406" y="17" width="11" height="11" fill="#EFE9DC" stroke="#111111" stroke-width="1.8"/>
+  <!-- Corner masking tape -->
+  <polygon points="374,2 426,12 422,26 370,15" fill="#D7CCB4" opacity="0.88"/>
+  <!-- Status badge + blinking live dot -->
+  <rect x="28" y="48" width="58" height="19" rx="3" fill="{accent}" stroke="#111111" stroke-width="1.5"/>
+  <circle cx="38" cy="57.5" r="3" fill="{accent_fg}">
+    <animate attributeName="opacity" values="1;0.25;1" dur="1.8s" repeatCount="indefinite"/>
+  </circle>
+  <text x="61" y="61" font-size="10" font-weight="700" text-anchor="middle" fill="{accent_fg}">{badge}</text>
+  <!-- Repo title -->
+  <text x="98" y="63" font-size="18" font-weight="700" fill="#111111">{esc(project['repo'])}</text>
+  <!-- Dashed rule -->
+  <line x1="28" y1="76" x2="406" y2="76" stroke="#222222" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <!-- Description -->
+  <text x="28" y="98" font-size="12" fill="#2A2722">{line1}</text>
+  <text x="28" y="116" font-size="12" fill="#2A2722">{line2}</text>
+  <!-- Language pill -->
+  <rect x="28" y="132" width="90" height="22" rx="5" fill="#F4EFE4" stroke="#111111" stroke-width="1.6"/>
+  <text x="73" y="147" font-size="11" font-weight="700" text-anchor="middle" fill="#111111">{lang}</text>{star_svg}
+  <!-- Open CTA -->
+  <rect x="330" y="132" width="76" height="22" rx="5" fill="#111111"/>
+  <text x="368" y="147" font-size="11" font-weight="700" text-anchor="middle" fill="#EFE9DC">OPEN &#x2197;</text>
+</svg>'''
+    out_path.write_text(svg, encoding="utf-8")
+
+
+def connect_icon_svg(icon: str) -> str:
+    if icon == "linkedin":
+        return '''
+  <rect x="38" y="54" width="64" height="64" rx="10" fill="#181818" stroke="#111111" stroke-width="2.5"/>
+  <text x="70" y="99" font-size="34" font-weight="700" text-anchor="middle" fill="#EFE9DC">in</text>'''
+    if icon == "github":
+        return '''
+  <rect x="38" y="54" width="64" height="64" rx="10" fill="#181818" stroke="#111111" stroke-width="2.5"/>
+  <path d="M70 67 C56 67 47 76 47 89 C47 99 53 108 62 111 C63 111 64 110 64 109 L64 104 C58 105 56 101 56 101 C55 98 53 97 53 97 C51 96 53 96 53 96 C55 96 57 98 57 98 C59 102 62 101 64 100 C64 98 65 97 66 96 C61 95 55 93 55 85 C55 82 56 80 58 78 C58 77 57 74 58 71 C58 71 60 70 65 73 C67 72 68 72 70 72 C72 72 73 72 75 73 C80 70 82 71 82 71 C83 74 82 77 82 78 C84 80 85 82 85 85 C85 93 79 95 74 96 C75 97 76 99 76 101 L76 109 C76 110 77 111 78 111 C87 108 93 99 93 89 C93 76 84 67 70 67 Z" fill="#EFE9DC"/>'''
+    if icon == "x":
+        return '''
+  <rect x="38" y="54" width="64" height="64" rx="10" fill="#181818" stroke="#111111" stroke-width="2.5"/>
+  <path d="M54 68 L63 68 L71 80 L81 68 L87 68 L74 84 L89 104 L80 104 L70 90 L59 104 L53 104 L67 87 Z" fill="#EFE9DC"/>'''
+    # globe
+    return '''
+  <circle cx="70" cy="86" r="30" fill="#F4EFE4" stroke="#111111" stroke-width="3.2"/>
+  <ellipse cx="70" cy="86" rx="13" ry="30" fill="none" stroke="#111111" stroke-width="2.4">
+    <animate attributeName="rx" values="13;4;13" dur="3.4s" repeatCount="indefinite"/>
+  </ellipse>
+  <line x1="40" y1="86" x2="100" y2="86" stroke="#111111" stroke-width="2.4"/>
+  <line x1="46" y1="71" x2="94" y2="71" stroke="#111111" stroke-width="1.8"/>
+  <line x1="46" y1="101" x2="94" y2="101" stroke="#111111" stroke-width="1.8"/>'''
+
+
+def build_connect_card_svg(card: dict, pal: dict, out_path: Path) -> None:
+    accent = pal["accent_lime"] if card.get("accent") == "lime" else pal["accent_red"]
+    slug = esc(card["slug"])
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="440" height="156" viewBox="0 0 440 156" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace">
+  <defs>
+    <pattern id="cdot-{slug}" width="6" height="6" patternUnits="userSpaceOnUse">
+      <rect width="6" height="6" fill="#141414"/>
+      <rect width="1" height="1" fill="#2E2C28"/>
+    </pattern>
+    <pattern id="cstr-{slug}" width="4" height="3" patternUnits="userSpaceOnUse">
+      <rect width="4" height="3" fill="#EFE9DC"/>
+      <rect width="4" height="1" fill="#1A1A1A"/>
+    </pattern>
+  </defs>
+  <rect width="440" height="156" fill="url(#cdot-{slug})"/>
+  <!-- Torn accent strip peeking right -->
+  <polygon points="290,136 330,132 375,137 424,132 432,148 390,152 340,147 290,151" fill="{accent}"/>
+  <!-- Hard shadow -->
+  <rect x="16" y="16" width="414" height="128" fill="#090909"/>
+  <!-- Window -->
+  <rect x="11" y="11" width="414" height="128" fill="#EFE9DC" stroke="#111111" stroke-width="2.2"/>
+  <rect x="13" y="13" width="410" height="20" fill="url(#cstr-{slug})"/>
+  <line x1="11" y1="33" x2="425" y2="33" stroke="#111111" stroke-width="2"/>
+  <rect x="120" y="13" width="196" height="20" fill="#EFE9DC"/>
+  <text x="218" y="27" font-size="11.5" font-weight="700" text-anchor="middle" fill="#111111">{esc(card['window_title'])}</text>
+  <rect x="19" y="17" width="11" height="11" fill="#EFE9DC" stroke="#111111" stroke-width="1.8"/>
+  <rect x="406" y="17" width="11" height="11" fill="#EFE9DC" stroke="#111111" stroke-width="1.8"/>
+  <polygon points="18,4 74,10 72,22 14,16" fill="#D7CCB4" opacity="0.88"/>
+  <!-- Animated floating icon -->
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0,0;0,-4;0,0" dur="2.4s" repeatCount="indefinite"/>{connect_icon_svg(card['icon'])}
+  </g>
+  <text x="124" y="70" font-size="22" font-weight="700" fill="#111111">{esc(card['label'])}</text>
+  <text x="124" y="92" font-size="12.5" fill="#4A463E">{esc(card['subtitle'])}</text>
+  <!-- Pulsing OPEN button (faithful to manasvinaik connect cards!) -->
+  <rect x="122" y="102" width="112" height="28" rx="7" fill="none" stroke="#111111" stroke-width="2.5">
+    <animate attributeName="stroke-width" values="2.5;1;2.5" dur="1.8s" repeatCount="indefinite"/>
+  </rect>
+  <rect x="126" y="105" width="104" height="22" rx="5" fill="{accent}" stroke="#111111" stroke-width="1.6"/>
+  <text x="178" y="120" font-size="11.5" font-weight="700" text-anchor="middle" fill="{'#111111' if card.get('accent') == 'lime' else '#EFE9DC'}">{esc(card['cta'])} &#x2197;</text>
+</svg>'''
+    out_path.write_text(svg, encoding="utf-8")
+
+
+def build_footer_stamp_svg(stats: dict, handle: str, out_path: Path) -> None:
+    line = f"{stats['repos']} PUBLIC REPOS  //  {stats['commits']} COMMITS  //  {stats['prs']} PRS  //  {stats['issues']} ISSUES  //  {stats['as_of']}"
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="900" height="52" viewBox="0 0 900 52" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace">
+  <rect width="900" height="52" fill="#141414"/>
+  <rect x="16" y="8" width="868" height="36" fill="#0B0B0B" stroke="#E5F344" stroke-width="1.6"/>
+  <rect x="16" y="8" width="10" height="36" fill="#D93030"/>
+  <text x="40" y="31" font-size="12" font-weight="700" fill="#EFE9DC" letter-spacing="0.8">{esc(line)}</text>
+  <text x="844" y="31" font-size="12" font-weight="700" text-anchor="end" fill="#E5F344">EOF // @{esc(handle.upper())}</text>
+  <rect x="854" y="19" width="10" height="14" fill="#E5F344">
+    <animate attributeName="opacity" values="1;0;1" dur="1.1s" repeatCount="indefinite" calcMode="discrete"/>
+  </rect>
+</svg>'''
+    out_path.write_text(svg, encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------
+# README Generator
+# ---------------------------------------------------------------------------
+
+def build_readme_md(profile: dict, out_path: Path) -> None:
+    ident = profile["identity"]
+    projs = profile["projects"]["items"]
+    cards = profile["connect"]["cards"]
+
+    def pair_rows(items: list[dict], fn) -> str:
+        lines = []
+        for i in range(0, len(items), 2):
+            row = [fn(items[i])]
+            if i + 1 < len(items):
+                row.append(fn(items[i + 1]))
+            lines.append("  " + "\n  ".join(row))
+        return "\n  <br>\n".join(lines)
+
+    proj_html = pair_rows(
+        projs,
+        lambda p: f'<a href="{esc(p["url"])}"><img src="assets/proj-{esc(p["slug"])}.svg" alt="{esc(p["repo"])}: {esc(p["desc"])}" width="48%"></a>',
+    )
+    conn_html = pair_rows(
+        cards,
+        lambda c: f'<a href="{esc(c["url"])}"><img src="assets/connect-{esc(c["slug"])}.svg" alt="{esc(c["label"])} — {esc(c["subtitle"])}" width="48%"></a>',
+    )
+
+    md = f'''<!--
+  Editorial Punk / Macintosh System 6 Profile README for @{ident["github_id"]}.
+  Edit copy, links, stack, or projects in profile.json and run:
+    python scripts/build_readme.py
+-->
+<p align="center">
+  <img src="assets/header.gif" alt="{esc(ident['greeting'])} — {esc(ident['role'])}" width="100%">
+  <img src="assets/about.png" alt="About {esc(ident['github_id'])}" width="100%">
+  <img src="assets/tools.png" alt="Tools and tech stack" width="100%">
+  <img src="assets/ticker-builds.svg" alt="Selected Builds" width="100%">
+</p>
+
+<p align="center">
+{proj_html}
+</p>
+
+<p align="center">
+  <img src="assets/upto.png" alt="What I'm up to" width="100%">
+  <img src="assets/ticker-connect.svg" alt="Connect" width="100%">
+</p>
+
+<p align="center">
+{conn_html}
+</p>
+
+<p align="center">
+  <img src="assets/footer-stamp.svg" alt="End of file — {esc(ident['github_id'])}" width="100%">
+</p>
+'''
+    out_path.write_text(md, encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------
+# Entrypoint
+# ---------------------------------------------------------------------------
+
+def main() -> None:
+    profile = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
+    ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    pal = profile["palette"]
+
+    print("Loading Nano Banana collage kit...")
+    kit = CollageKit(RAW_DIR)
+
+    print("Rendering assets/header.gif ...")
+    build_header_gif(profile, kit, ASSETS_DIR / "header.gif")
+
+    print("Rendering assets/about.png ...")
+    build_about_png(profile, kit, ASSETS_DIR / "about.png")
+
+    print("Rendering assets/tools.png ...")
+    build_tools_png(profile, kit, ASSETS_DIR / "tools.png")
+
+    print("Rendering assets/upto.png ...")
+    build_upto_png(profile, kit, ASSETS_DIR / "upto.png")
+
+    print("Rendering animated SVGs ...")
+    build_ticker_svg(profile["projects"]["ticker"], pal["accent_lime"], ASSETS_DIR / "ticker-builds.svg")
+    for proj in profile["projects"]["items"]:
+        build_project_card_svg(proj, pal, ASSETS_DIR / f"proj-{proj['slug']}.svg")
+
+    build_ticker_svg(profile["connect"]["ticker"], pal["accent_red"], ASSETS_DIR / "ticker-connect.svg")
+    for card in profile["connect"]["cards"]:
+        build_connect_card_svg(card, pal, ASSETS_DIR / f"connect-{card['slug']}.svg")
+
+    build_footer_stamp_svg(profile["stats"], profile["identity"]["github_id"], ASSETS_DIR / "footer-stamp.svg")
+
+    print("Writing README.md ...")
+    build_readme_md(profile, ROOT / "README.md")
+
+    total_bytes = sum(p.stat().st_size for p in ASSETS_DIR.iterdir() if p.is_file())
+    print(f"Done! Rendered assets total: {total_bytes / 1024:.1f} KB")
+    print(f"  header.gif: {(ASSETS_DIR / 'header.gif').stat().st_size / 1024:.1f} KB")
+
+
+if __name__ == "__main__":
+    main()

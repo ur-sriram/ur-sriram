@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="156" viewBox="0 0 440 156" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace">
+  <defs>
+    <pattern id="cdot-github" width="6" height="6" patternUnits="userSpaceOnUse">
+      <rect width="6" height="6" fill="#141414"/>
+      <rect width="1" height="1" fill="#2E2C28"/>
+    </pattern>
+    <pattern id="cstr-github" width="4" height="3" patternUnits="userSpaceOnUse">
+      <rect width="4" height="3" fill="#EFE9DC"/>
+      <rect width="4" height="1" fill="#1A1A1A"/>
+    </pattern>
+  </defs>
+  <rect width="440" height="156" fill="url(#cdot-github)"/>
+  <!-- Torn accent strip peeking right -->
+  <polygon points="290,136 330,132 375,137 424,132 432,148 390,152 340,147 290,151" fill="#D93030"/>
+  <!-- Hard shadow -->
+  <rect x="16" y="16" width="414" height="128" fill="#090909"/>
+  <!-- Window -->
+  <rect x="11" y="11" width="414" height="128" fill="#EFE9DC" stroke="#111111" stroke-width="2.2"/>
+  <rect x="13" y="13" width="410" height="20" fill="url(#cstr-github)"/>
+  <line x1="11" y1="33" x2="425" y2="33" stroke="#111111" stroke-width="2"/>
+  <rect x="120" y="13" width="196" height="20" fill="#EFE9DC"/>
+  <text x="218" y="27" font-size="11.5" font-weight="700" text-anchor="middle" fill="#111111">Connect - GitHub</text>
+  <rect x="19" y="17" width="11" height="11" fill="#EFE9DC" stroke="#111111" stroke-width="1.8"/>
+  <rect x="406" y="17" width="11" height="11" fill="#EFE9DC" stroke="#111111" stroke-width="1.8"/>
+  <polygon points="18,4 74,10 72,22 14,16" fill="#D7CCB4" opacity="0.88"/>
+  <!-- Animated floating icon -->
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0,0;0,-4;0,0" dur="2.4s" repeatCount="indefinite"/>
+  <rect x="38" y="54" width="64" height="64" rx="10" fill="#181818" stroke="#111111" stroke-width="2.5"/>
+  <path d="M70 67 C56 67 47 76 47 89 C47 99 53 108 62 111 C63 111 64 110 64 109 L64 104 C58 105 56 101 56 101 C55 98 53 97 53 97 C51 96 53 96 53 96 C55 96 57 98 57 98 C59 102 62 101 64 100 C64 98 65 97 66 96 C61 95 55 93 55 85 C55 82 56 80 58 78 C58 77 57 74 58 71 C58 71 60 70 65 73 C67 72 68 72 70 72 C72 72 73 72 75 73 C80 70 82 71 82 71 C83 74 82 77 82 78 C84 80 85 82 85 85 C85 93 79 95 74 96 C75 97 76 99 76 101 L76 109 C76 110 77 111 78 111 C87 108 93 99 93 89 C93 76 84 67 70 67 Z" fill="#EFE9DC"/>
+  </g>
+  <text x="124" y="70" font-size="22" font-weight="700" fill="#111111">GitHub</text>
+  <text x="124" y="92" font-size="12.5" fill="#4A463E">github.com/ur-sriram</text>
+  <!-- Pulsing OPEN button (faithful to manasvinaik connect cards!) -->
+  <rect x="122" y="102" width="112" height="28" rx="7" fill="none" stroke="#111111" stroke-width="2.5">
+    <animate attributeName="stroke-width" values="2.5;1;2.5" dur="1.8s" repeatCount="indefinite"/>
+  </rect>
+  <rect x="126" y="105" width="104" height="22" rx="5" fill="#D93030" stroke="#111111" stroke-width="1.6"/>
+  <text x="178" y="120" font-size="11.5" font-weight="700" text-anchor="middle" fill="#EFE9DC">OPEN &#x2197;</text>
+</svg>
