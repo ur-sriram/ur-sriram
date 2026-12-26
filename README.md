@@ -37,12 +37,13 @@
 </p>
 
 <details>
-<summary><b>[DIR] Browse Repository Archive (15 original repos + 2 forks)</b></summary>
+<summary><b>[DIR] Browse Repository Archive (16 original repos + 2 forks)</b></summary>
 
 <br>
 
 | Repository | Primary | Stars |
 | :--- | :---: | :---: |
+| [`Pookie-cursor`](https://github.com/ur-sriram/Pookie-cursor) · [Live ↗](https://catcursor.org/) | `Rust` | — |
 | [`ur-sriram`](https://github.com/ur-sriram/ur-sriram) | `Python` | — |
 | [`wa-crm`](https://github.com/ur-sriram/wa-crm) | `TypeScript` | — |
 | [`Siet-hackerrank-leaderboard`](https://github.com/ur-sriram/Siet-hackerrank-leaderboard) | `TypeScript` | — |

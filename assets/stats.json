@@ -1,22 +1,22 @@
 {
   "username": "ur-sriram",
-  "updatedAt": "2026-12-25",
+  "updatedAt": "2026-12-26",
   "asOf": "DEC 2026",
   "stars": 12,
-  "contribs": 201,
-  "repos": 17,
-  "originalRepos": 15,
+  "contribs": 207,
+  "repos": 18,
+  "originalRepos": 16,
   "forkRepos": 2,
   "followers": 5,
-  "commits": 152,
+  "commits": 156,
   "prs": 13,
-  "issues": 3,
-  "activeDays": 45,
+  "issues": 4,
+  "activeDays": 47,
   "peakDay": {
     "date": "2026-11-27",
     "count": 33
   },
-  "currentStreak": 0,
+  "currentStreak": 2,
   "longestStreak": 4,
   "languages": [
     {
@@ -28,6 +28,10 @@
       "count": 2
     },
     {
+      "name": "Rust",
+      "count": 1
+    },
+    {
       "name": "Python",
       "count": 1
     },
@@ -37,6 +41,7 @@
     }
   ],
   "starsByRepo": {
+    "Pookie-cursor": 0,
     "ur-sriram": 0,
     "wa-crm": 0,
     "Siet-hackerrank-leaderboard": 0,

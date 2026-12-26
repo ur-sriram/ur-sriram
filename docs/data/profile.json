@@ -234,16 +234,16 @@
   },
   "stats": {
     "stars": 12,
-    "repos": 17,
-    "originalRepos": 15,
+    "repos": 18,
+    "originalRepos": 16,
     "forkRepos": 2,
     "followers": 5,
-    "contribs": 201,
-    "commits": 152,
+    "contribs": 207,
+    "commits": 156,
     "prs": 13,
-    "issues": 3,
+    "issues": 4,
     "as_of": "DEC 2026",
-    "updatedAt": "2026-12-25"
+    "updatedAt": "2026-12-26"
   },
   "os_url": "https://ur-sriram.github.io/ur-sriram/",
   "snake": {
@@ -261,6 +261,14 @@
     "snake_accent": "#D93030"
   },
   "archive": [
+    {
+      "name": "Pookie-cursor",
+      "lang": "Rust",
+      "stars": 0,
+      "url": "https://github.com/ur-sriram/Pookie-cursor",
+      "homepage": "https://catcursor.org/",
+      "desc": "An interactive 3D sticker pet cursor companion for Windows, built in Rust."
+    },
     {
       "name": "ur-sriram",
       "lang": "Python",
