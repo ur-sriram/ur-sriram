@@ -243,7 +243,7 @@
     "prs": 13,
     "issues": 4,
     "as_of": "DEC 2026",
-    "updatedAt": "2026-12-27"
+    "updatedAt": "2026-12-28"
   },
   "os_url": "https://ur-sriram.github.io/ur-sriram/",
   "snake": {
@@ -262,20 +262,20 @@
   },
   "archive": [
     {
-      "name": "Pookie-cursor",
-      "lang": "Rust",
-      "stars": 0,
-      "url": "https://github.com/ur-sriram/Pookie-cursor",
-      "homepage": "https://catcursor.org/",
-      "desc": "An interactive 3D sticker pet cursor companion for Windows, built in Rust."
-    },
-    {
       "name": "ur-sriram",
       "lang": "Python",
       "stars": 0,
       "url": "https://github.com/ur-sriram/ur-sriram",
       "homepage": "",
       "desc": ""
+    },
+    {
+      "name": "Pookie-cursor",
+      "lang": "Rust",
+      "stars": 0,
+      "url": "https://github.com/ur-sriram/Pookie-cursor",
+      "homepage": "https://catcursor.org/",
+      "desc": "An interactive 3D sticker pet cursor companion for Windows, built in Rust."
     },
     {
       "name": "wa-crm",

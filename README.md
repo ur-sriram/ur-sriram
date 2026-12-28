@@ -43,8 +43,8 @@
 
 | Repository | Primary | Stars |
 | :--- | :---: | :---: |
-| [`Pookie-cursor`](https://github.com/ur-sriram/Pookie-cursor) · [Live ↗](https://catcursor.org/) | `Rust` | — |
 | [`ur-sriram`](https://github.com/ur-sriram/ur-sriram) | `Python` | — |
+| [`Pookie-cursor`](https://github.com/ur-sriram/Pookie-cursor) · [Live ↗](https://catcursor.org/) | `Rust` | — |
 | [`wa-crm`](https://github.com/ur-sriram/wa-crm) | `TypeScript` | — |
 | [`Siet-hackerrank-leaderboard`](https://github.com/ur-sriram/Siet-hackerrank-leaderboard) | `TypeScript` | — |
 | [`boilerplate`](https://github.com/ur-sriram/boilerplate) · [Live ↗](https://ur-sriram.github.io/boilerplate/) | `JavaScript` | ★ 3 |
