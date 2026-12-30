@@ -47,7 +47,7 @@
 | [`Pookie-cursor`](https://github.com/ur-sriram/Pookie-cursor) · [Live ↗](https://catcursor.org/) | `Rust` | — |
 | [`wa-crm`](https://github.com/ur-sriram/wa-crm) | `TypeScript` | — |
 | [`Siet-hackerrank-leaderboard`](https://github.com/ur-sriram/Siet-hackerrank-leaderboard) | `TypeScript` | — |
-| [`boilerplate`](https://github.com/ur-sriram/boilerplate) · [Live ↗](https://ur-sriram.github.io/boilerplate/) | `JavaScript` | ★ 3 |
+| [`boilerplate`](https://github.com/ur-sriram/boilerplate) · [Live ↗](https://ur-sriram.github.io/boilerplate/) | `JavaScript` | ★ 4 |
 | [`Project`](https://github.com/ur-sriram/Project) | `-` | — |
 | [`portfolio`](https://github.com/ur-sriram/portfolio) | `-` | — |
 | [`job-search-ai`](https://github.com/ur-sriram/job-search-ai) | `-` | — |

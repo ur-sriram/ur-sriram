@@ -37,7 +37,7 @@
   <rect x="28" y="132" width="90" height="22" rx="5" fill="#F4EFE4" stroke="#111111" stroke-width="1.6"/>
   <text x="73" y="147" font-size="11" font-weight="700" text-anchor="middle" fill="#111111">JavaScript</text>
   <rect x="126" y="132" width="48" height="22" rx="5" fill="#181818" stroke="#111111" stroke-width="1.5"/>
-  <text x="150" y="147" font-size="11" font-weight="700" text-anchor="middle" fill="#FF8585">&#x2605; 3
+  <text x="150" y="147" font-size="11" font-weight="700" text-anchor="middle" fill="#FF8585">&#x2605; 4
     <animate attributeName="opacity" values="1;0.65;1" dur="2.6s" begin="0.37s" repeatCount="indefinite"/>
   </text>
   <rect x="330" y="132" width="76" height="22" rx="5" fill="#111111"/>

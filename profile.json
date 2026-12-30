@@ -118,7 +118,7 @@
         "desc": "AI coding agent workspace: 377 skills, guardrails & 10-suite verification.",
         "lang": "JavaScript",
         "badge": "LIVE",
-        "stars": 3,
+        "stars": 4,
         "url": "https://github.com/ur-sriram/boilerplate",
         "accent": "red"
       },
@@ -233,7 +233,7 @@
     ]
   },
   "stats": {
-    "stars": 12,
+    "stars": 13,
     "repos": 18,
     "originalRepos": 16,
     "forkRepos": 2,
@@ -243,7 +243,7 @@
     "prs": 13,
     "issues": 4,
     "as_of": "DEC 2026",
-    "updatedAt": "2026-12-29"
+    "updatedAt": "2026-12-30"
   },
   "os_url": "https://ur-sriram.github.io/ur-sriram/",
   "snake": {
@@ -296,7 +296,7 @@
     {
       "name": "boilerplate",
       "lang": "JavaScript",
-      "stars": 3,
+      "stars": 4,
       "url": "https://github.com/ur-sriram/boilerplate",
       "homepage": "https://ur-sriram.github.io/boilerplate/",
       "desc": "A ready-made workspace for AI coding agents: 377 wired skills, project-local guardrails and a 10-suite verification runner."
