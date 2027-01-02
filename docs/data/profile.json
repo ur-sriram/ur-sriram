@@ -234,16 +234,16 @@
   },
   "stats": {
     "stars": 13,
-    "repos": 18,
+    "repos": 56,
     "originalRepos": 16,
-    "forkRepos": 2,
+    "forkRepos": 40,
     "followers": 5,
-    "contribs": 208,
-    "commits": 157,
-    "prs": 13,
+    "contribs": 285,
+    "commits": 160,
+    "prs": 48,
     "issues": 4,
     "as_of": "JAN 2027",
-    "updatedAt": "2027-01-01"
+    "updatedAt": "2027-01-02"
   },
   "os_url": "https://ur-sriram.github.io/ur-sriram/",
   "snake": {
